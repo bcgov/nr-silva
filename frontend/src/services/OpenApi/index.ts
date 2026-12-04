@@ -120,7 +120,6 @@ export type { TenureValidationResponseDto } from './models/TenureValidationRespo
 export { TenureValidationResultDto } from './models/TenureValidationResultDto';
 
 export { ActivityEndpointService } from './services/ActivityEndpointService';
-export { ActivityOptionsEndpointService } from './services/ActivityOptionsEndpointService';
 export { CodesEndpointService } from './services/CodesEndpointService';
 export { ForestClientEndpointService } from './services/ForestClientEndpointService';
 export { OpeningCreateEndpointService } from './services/OpeningCreateEndpointService';
