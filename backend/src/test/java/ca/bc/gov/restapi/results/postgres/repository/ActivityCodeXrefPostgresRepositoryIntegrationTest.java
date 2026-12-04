@@ -2,7 +2,10 @@ package ca.bc.gov.restapi.results.postgres.repository;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import ca.bc.gov.restapi.results.common.dto.CodeDescriptionDto;
 import ca.bc.gov.restapi.results.extensions.AbstractTestContainerIntegrationTest;
+import ca.bc.gov.restapi.results.postgres.dto.ActivityTechniqueMethodDto;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Set;
 import org.junit.jupiter.api.DisplayName;
@@ -10,6 +13,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.transaction.annotation.Transactional;
 
 @EnabledIfSystemProperty(named = "server.primary-db", matches = "postgres")
 @DisplayName("Integration Test | Activity code xref repository")
@@ -69,5 +73,54 @@ class ActivityCodeXrefPostgresRepositoryIntegrationTest
         .isEqualTo(Set.of("BCP", "FIP"));
     assertThat(repository.findFundingSourcesForBase("DN", List.of("BCP", "FIP")))
         .isEqualTo(Set.of("BCP"));
+  }
+
+  @Test
+  @DisplayName("Lists the base combinations with descriptions, null codes first")
+  void findTechniqueMethodsInEffect_listsBaseCombinations() {
+    List<ActivityTechniqueMethodDto> combinations =
+        repository.findTechniqueMethodsInEffect("FE", LocalDate.now());
+
+    assertThat(combinations.get(0).technique()).isNull();
+    assertThat(combinations.get(0).method()).isNull();
+    assertThat(combinations)
+        .filteredOn(c -> c.technique() != null && c.method() != null)
+        .anySatisfy(
+            combination -> {
+              assertThat(combination.technique().code()).isEqualTo("CG");
+              assertThat(combination.technique().description()).isNotBlank();
+              assertThat(combination.method().code()).isEqualTo("BAGS");
+            });
+  }
+
+  @Test
+  @Transactional
+  @DisplayName("Leaves out combinations with an expired technique or method")
+  void findTechniqueMethodsInEffect_skipsExpiredCodes() {
+    jdbcTemplate.update(
+        "UPDATE silva.silv_method_code SET expiry_date = ? WHERE silv_method_code = 'BAGS'",
+        LocalDate.now().minusDays(1).atStartOfDay());
+
+    assertThat(repository.findTechniqueMethodsInEffect("FE", LocalDate.now()))
+        .noneMatch(c -> c.method() != null && "BAGS".equals(c.method().code()))
+        .anyMatch(c -> c.technique() != null && "CG".equals(c.technique().code()));
+  }
+
+  @Test
+  @Transactional
+  @DisplayName("Lists the base objectives and funding sources in effect")
+  void findObjectivesAndFundingSourcesInEffect_listsCodesInEffect() {
+    jdbcTemplate.update(
+        "UPDATE silva.silv_objective_code SET expiry_date = ? WHERE silv_objective_code = 'AC'",
+        LocalDate.now().minusDays(1).atStartOfDay());
+
+    List<CodeDescriptionDto> objectives = repository.findObjectivesInEffect("SU", LocalDate.now());
+    assertThat(objectives).extracting(CodeDescriptionDto::code).contains("A").doesNotContain("AC");
+    assertThat(objectives).allSatisfy(o -> assertThat(o.description()).isNotBlank());
+    assertThat(repository.findFundingSourcesInEffect("DN", LocalDate.now()))
+        .extracting(CodeDescriptionDto::code)
+        .contains("BCP")
+        .doesNotContain("FIP");
+    assertThat(repository.findObjectivesInEffect("ZZ", LocalDate.now())).isEmpty();
   }
 }

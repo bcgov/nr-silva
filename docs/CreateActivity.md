@@ -115,7 +115,7 @@ The same rules apply to Planned and Completed activities, as in RESULTS (Results
 - Objectives: each objective must be defined for the base in `silva.silv_base_objective_xref`.
 - Funding sources: each funding source must be defined for the base in `silva.silv_base_funding_xref`.
 
-The three tables mirror the RESULTS tables `SILV_ACTIVITY_XREF`, `SILV_BASE_OBJECTIVE_XREF` and `SILV_BASE_FUNDING_XREF`. The migrations `V4.0.12` and `V4.0.13` create them and their foreign keys to the code tables. Their data is loaded separately, like the other reference tables; the integration tests load it from `V999.0.4__test_data_activity_xref.sql`.
+The three tables mirror the RESULTS tables `SILV_ACTIVITY_XREF`, `SILV_BASE_OBJECTIVE_XREF` and `SILV_BASE_FUNDING_XREF`. The migrations `V4.0.13` and `V4.0.14` create them and their foreign keys to the code tables. Their data is loaded separately, like the other reference tables; the integration tests load it from `V999.0.4__test_data_activity_xref.sql`.
 
 ---
 

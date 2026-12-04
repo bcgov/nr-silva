@@ -1,7 +1,7 @@
 -- Cross-reference tables saying which technique, method, objectives and funding sources can be used with an
 -- activity base. They mirror the RESULTS (Oracle) tables THE.SILV_ACTIVITY_XREF, THE.SILV_BASE_OBJECTIVE_XREF
 -- and THE.SILV_BASE_FUNDING_XREF. Their data is loaded separately, like the other reference tables.
--- The foreign keys to the code tables are in V4.0.13.
+-- The foreign keys to the code tables are in V4.0.14.
 
 -- silva.silv_activity_xref: valid (base, technique, method) combinations.
 -- A NULL technique or method is itself a valid value of the combination, hence NULLS NOT DISTINCT.

@@ -37,7 +37,7 @@ export class ActivityEndpointService {
             mediaType: 'multipart/form-data',
             errors: {
                 400: `Invalid request or spatial file, or the activity geometry is not within the opening geometry; every violation is listed as 'field: message'`,
-                403: `The user has no role for the licensee or obligation holder clients of the opening`,
+                403: `The user has no allowed role for the primary licensee client of the opening`,
                 404: `Opening not found`,
                 422: `Upload rejected by the virus scanner`,
             },
