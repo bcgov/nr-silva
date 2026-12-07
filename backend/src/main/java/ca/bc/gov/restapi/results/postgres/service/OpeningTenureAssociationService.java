@@ -1,7 +1,7 @@
 package ca.bc.gov.restapi.results.postgres.service;
 
+import ca.bc.gov.restapi.results.common.dto.ExternalCutBlockDetails;
 import ca.bc.gov.restapi.results.postgres.dto.TenureRequestDto;
-import ca.bc.gov.restapi.results.postgres.entity.CutBlockEntity;
 import ca.bc.gov.restapi.results.postgres.entity.CutBlockOpenAdminEntity;
 import ca.bc.gov.restapi.results.postgres.entity.activity.ActivityTreatmentUnitEntity;
 import ca.bc.gov.restapi.results.postgres.entity.opening.OpeningEntity;
@@ -36,12 +36,12 @@ public class OpeningTenureAssociationService {
   public CutBlockOpenAdminEntity associate(
       OpeningEntity opening,
       TenureRequestDto tenure,
-      CutBlockEntity block,
+      ExternalCutBlockDetails block,
       String userId,
       LocalDateTime now) {
-    String fileId = tenure.fileId().trim();
-    String cutBlockId = tenure.cutBlock().trim();
-    String cuttingPermitId = normalizePermit(tenure.cuttingPermit());
+    String fileId = TenureValidationService.normalizeIdentifier(tenure.fileId());
+    String cutBlockId = TenureValidationService.normalizeIdentifier(tenure.cutBlock());
+    String cuttingPermitId = TenureValidationService.normalizePermit(tenure.cuttingPermit());
     Optional<CutBlockOpenAdminEntity> reusable =
         cuttingPermitId == null
             ? cboaRepository
@@ -56,8 +56,8 @@ public class OpeningTenureAssociationService {
     row.setForestFileId(fileId);
     row.setCutBlockId(cutBlockId);
     row.setCuttingPermitId(cuttingPermitId);
-    row.setTimberMark(block.getTimberMark());
-    row.setCbSkey(block.getCbSkey());
+    row.setTimberMark(block != null ? block.timberMark() : null);
+    row.setCbSkey(block != null ? block.cbSkey() : null);
     row.setOpeningPrimeLicenceInd(tenure.isPrimary() ? "Y" : "N");
     row.setOpeningGrossArea(opening.getOpeningGrossArea());
     row.setRevisionCount(row.getRevisionCount() == null ? 1 : row.getRevisionCount() + 1);
@@ -143,25 +143,38 @@ public class OpeningTenureAssociationService {
     return new DisturbanceSummary(hasAmount ? amount : null, startDate, endDate);
   }
 
-  private String normalizePermit(String value) {
-    return value == null || value.isBlank() ? null : value.trim();
-  }
-
   private record DisturbanceSummary(BigDecimal amount, LocalDate startDate, LocalDate endDate) {
     private DisturbanceSummary combine(DisturbanceSummary other) {
-      BigDecimal combinedAmount =
-          amount == null ? other.amount : other.amount == null ? amount : amount.add(other.amount);
-      LocalDate combinedStart =
-          startDate == null
-              ? other.startDate
-              : other.startDate == null || !other.startDate.isBefore(startDate)
-                  ? startDate
-                  : other.startDate;
-      LocalDate combinedEnd =
-          endDate == null
-              ? other.endDate
-              : other.endDate == null || !other.endDate.isAfter(endDate) ? endDate : other.endDate;
-      return new DisturbanceSummary(combinedAmount, combinedStart, combinedEnd);
+      return new DisturbanceSummary(
+          combineAmount(amount, other.amount),
+          earlierOf(startDate, other.startDate),
+          laterOf(endDate, other.endDate));
+    }
+
+    private static BigDecimal combineAmount(BigDecimal first, BigDecimal second) {
+      if (first == null) {
+        return second;
+      }
+      return second == null ? first : first.add(second);
+    }
+
+    private static LocalDate earlierOf(LocalDate first, LocalDate second) {
+      return selectDate(first, second, Comparator.naturalOrder());
+    }
+
+    private static LocalDate laterOf(LocalDate first, LocalDate second) {
+      return selectDate(first, second, Comparator.reverseOrder());
+    }
+
+    private static LocalDate selectDate(
+        LocalDate first, LocalDate second, Comparator<LocalDate> preference) {
+      if (first == null) {
+        return second;
+      }
+      if (second == null) {
+        return first;
+      }
+      return preference.compare(first, second) <= 0 ? first : second;
     }
   }
 }
