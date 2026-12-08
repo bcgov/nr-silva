@@ -7,6 +7,7 @@ import { formatForestClient, getClientLocationLabel } from "@/utils/ForestClient
 import { MAX_FILE_SIZE, ACCEPTED_FILE_TYPES, MAX_FILE_MB } from "./constants";
 import { CreateOpeningFormType } from "@/screens/CreateOpening/definitions";
 import MapPreview from "@/components/MapPreview";
+import StatusTextInput from "@/components/common/StatusTextInput";
 import { enforceDecimalInputOnKeyDown, enforceDecimalInputOnPaste } from "@/utils/InputUtils";
 
 import RequiredLabel from "../../RequiredLabel";
@@ -207,9 +208,9 @@ const StepOne = ({
               ? (
                 <Grid className="default-sub-grid">
                   <Column sm={4} md={8} lg={8}>
-                    <TextInput
+                    <StatusTextInput
                       id="geometry-area-display-input"
-                      readOnly
+                      status="readonly"
                       labelText="Geometry area (ha)"
                       value={form.file?.validatedObj?.geometryArea ?? ''}
                     />

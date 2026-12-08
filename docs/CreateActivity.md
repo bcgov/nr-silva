@@ -18,24 +18,29 @@ This document describes:
 
 ## 2. Activity Types
 
-### 2.1 Activity Status
+### 2.1 Activity Setup
 
-The user must first select an activity status.
+Selecting "Add activity" on the Opening Activities tab opens the Add activity modal. The user defines the activity there before entering the step-by-step form:
 
-An activity can be:
+| Field | Requirement | Input | Business rules |
+|---|---|---|---|
+| Activity status | Required | Selectable tiles | Planned (default) or Completed |
+| Base | Required | Dropdown | Basic bases only (see 2.3) |
+| Technique | Conditional | Combo box | Filtered by base; required when no valid combination without one exists (see 4.3) |
+| Method | Conditional | Combo box | Filtered by base and technique (see 4.3) |
+| Objectives | Optional | Multi-select | Up to five, filtered by base (see 4.3) |
 
-- Planned
-- Completed
+Changing the base clears technique, method and objectives. Selecting "Start activity" opens the form with the definition stored in the URL query (`status`, `base`, `technique`, `method`, repeated `objectives`). If the query is missing or invalid, the form page shows the Add activity modal again.
 
-There is no default status. The user must make a selection before continuing.
+### 2.2 Step-by-step Form
 
-### 2.2 Activity Base
+The definition is shown in an "Activity definition" card above a three-step progress indicator:
 
-After the user selects an activity status, the Activity Base field appears.
+1. General information: funding, schedule and area, licensee details
+2. Activity specifications: optional activity map upload
+3. Review: summary of all entries with "Edit" buttons per section, plus an optional comment
 
-The user must select exactly one activity base from a dropdown.
-
-After an activity base is selected, the applicable form sections appear.
+The user cannot move to the next step while the current step has missing or invalid fields. Silva highlights the invalid fields and shows a "Required information is missing" notification. "Back" returns to the previous step without validation.
 
 ### 2.3 Basic and Non-basic Activity Bases
 
@@ -49,7 +54,9 @@ The following are non-basic activity bases:
 - Direct seeding
 - Native species planting — a new activity base code introduced in Silva
 
-Non-basic activity bases require an additional information section after the Activity Information section.
+Survey (SU) and Site preparation (SP) are basic activities and record no extra data.
+
+Non-basic activity bases (Planting `PL`, Direct seeding `DS`) require an additional information section and are not yet offered in the Add activity modal. Disturbance (`DN`) is never offered.
 
 This draft includes the additional requirements for Planting. Requirements for the other non-basic activity bases will be added later.
 
@@ -57,24 +64,12 @@ The create activity endpoint currently accepts the basic bases only. Any other b
 
 ---
 
-## 3. Changing the Activity Status
+## 3. Changing the Activity Definition
 
-The user can switch between Planned and Completed.
+On the Review step, "Edit activity details" reopens the Add activity modal prefilled with the current definition.
 
-### Empty Form
-
-If the form is empty, the user can switch the status normally.
-
-### Form Contains Information
-
-If the form has been partially or fully completed, switching the status displays a confirmation modal.
-
-This applies when switching:
-
-- From Planned to Completed
-- From Completed to Planned
-
-The modal warns the user that the information currently entered in the form will be cleared.
+- Changing only technique, method or objectives keeps the information entered in the steps.
+- Changing the status or base when the steps contain information displays a confirmation modal warning that the entered information will be cleared. On confirmation, the form is reset and returns to step 1.
 
 ---
 
@@ -141,6 +136,8 @@ If the treated area exceeds the Opening’s gross area:
 - An input-level error message is displayed.
 - The error message includes the actual gross area of the Opening.
 
+The same applies to the planned area. Both checks are also enforced by the backend. The gross area is the Opening’s own value, falling back to its prime cut block’s value; when neither is recorded, the areas are not checked against it.
+
 ---
 
 ## 6. Spatial Information
@@ -184,12 +181,12 @@ A file that fails validation causes the spatial input to remain invalid until th
 
 ## 7. Basic Activity Form Actions
 
-For a basic activity base, the common Activity Information and applicable Spatial Information sections make up the complete form.
+For a basic activity base, the three steps make up the complete form.
 
-Two actions are displayed at the bottom of the form:
+The actions at the bottom of the form are:
 
-- Cancel
-- Create activity
+- Cancel (step 1) or Back (steps 2 and 3)
+- Next (steps 1 and 2) or Add activity (step 3)
 
 ### 7.1 Cancel
 
@@ -199,7 +196,7 @@ If the form has been touched, selecting Cancel displays a confirmation modal bef
 
 ### 7.2 Create Activity
 
-When the user selects Create activity, Silva validates the entire form before submitting it.
+When the user selects Add activity on the Review step, Silva validates the step before submitting the activity.
 
 #### Validation Fails
 
@@ -378,7 +375,17 @@ Request body fields:
 | `completionDate`, `treatedArea` | Completed required; not allowed when Planned | Treated area greater than 0 |
 | `actualCost` | Completed only | Optional, whole dollars |
 
-Responses: `201` created, `400` validation errors (each listed as `field: message`), `403` no allowed role for the opening's primary licensee client, `404` opening not found, `422` file rejected by the virus scanner.
+Responses: `201` created, `400` validation errors (each listed as `field: message`), `403` no allowed role for the opening's client (R, else O, else A holder of the primary tenure; see [OpeningClient.md](OpeningClient.md)), `404` opening not found, `422` file rejected by the virus scanner.
+
+### 12.1 Activity Options
+
+`GET /api/codes/silv-base/{baseCode}/activity-options` (PostgreSQL mode only) returns the options valid for a base, as defined by the xref tables in 4.3:
+
+| Field | Description |
+|---|---|
+| `techniqueMethods` | Valid `{technique, method}` combinations; either side may be `null` |
+| `objectives` | Objectives in effect for the base |
+| `fundingSources` | Funding sources in effect for the base |
 
 ---
 

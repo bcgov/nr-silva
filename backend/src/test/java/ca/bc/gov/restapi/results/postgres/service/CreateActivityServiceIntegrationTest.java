@@ -517,6 +517,40 @@ class CreateActivityServiceIntegrationTest extends AbstractTestContainerIntegrat
   }
 
   @Test
+  @DisplayName("Rejects an area above the opening gross area and saves nothing")
+  void createActivity_areaAboveGrossArea_rejectedAndNothingSaved() {
+    int before = activityCount();
+    // The opening has no gross area, so the prime cut block's 79.4 ha applies
+    CreateActivityRequestDto request =
+        new CreateActivityRequestDto(
+            ActivityStatus.PLANNED,
+            "FE",
+            "CG",
+            "BAGS",
+            List.of("A"),
+            List.of("BCP"),
+            null,
+            null,
+            null,
+            LocalDate.now().plusDays(30),
+            new BigDecimal("79.5"),
+            null,
+            null,
+            null,
+            null);
+
+    assertThatThrownBy(() -> service.createActivity(OPENING_ID, request))
+        .isInstanceOfSatisfying(
+            ResponseStatusException.class,
+            exception -> {
+              assertThat(exception.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+              assertThat(exception.getReason())
+                  .contains("plannedArea: must not exceed the opening gross area of 79.4 ha");
+            });
+    assertThat(activityCount()).isEqualTo(before);
+  }
+
+  @Test
   @DisplayName("Rejects everyone for an opening without clients")
   void createActivity_openingWithoutClients_forbidden() {
     CreateActivityRequestDto request = planned("FE", null);
@@ -527,16 +561,28 @@ class CreateActivityServiceIntegrationTest extends AbstractTestContainerIntegrat
             exception -> assertThat(exception.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN));
   }
 
-  @Test
-  @WithMockJwt(cognitoGroups = {"Planner_00010004"})
-  @DisplayName("Rejects a holder of the obligation on the cut block who is not the licensee")
-  void createActivity_obligationHolder_forbidden() {
+  private void givenObligationHolder(String clientNumber) {
     jdbcTemplate.update(
         "INSERT INTO silva.cut_block_client (cblk_client_skey, cb_skey, "
             + "cut_block_client_type_code, client_locn_code, client_number, revision_count, "
             + "entry_userid, entry_timestamp, update_userid, update_timestamp) "
-            + "VALUES (90000001, 189945, 'O', '00', '00010004', 1, 'TEST', now(), 'TEST', now())");
+            + "VALUES (90000001, 189945, 'O', '00', ?, 1, 'TEST', now(), 'TEST', now())",
+        clientNumber);
+  }
 
+  @Test
+  @WithMockJwt(cognitoGroups = {"Planner_00010004"})
+  @DisplayName("Lets the obligation holder on the cut block create an activity")
+  void createActivity_obligationHolder_saves() {
+    givenObligationHolder("00010004");
+
+    assertThat(service.createActivity(OPENING_ID, planned("FE", null)).activityId()).isNotNull();
+  }
+
+  @Test
+  @DisplayName("Rejects the licensee when the cut block has an obligation holder")
+  void createActivity_licenseeWithObligationHolder_forbidden() {
+    givenObligationHolder("00010004");
     CreateActivityRequestDto request = planned("FE", null);
 
     assertThatThrownBy(() -> service.createActivity(OPENING_ID, request))

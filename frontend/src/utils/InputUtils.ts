@@ -312,7 +312,7 @@ export const enforceDecimalInputOnKeyDown = (
   const end = e.currentTarget.selectionEnd ?? 0;
 
   if (key === '.') {
-    if (currentValue.includes('.')) {
+    if (maxDecimals === 0 || currentValue.includes('.')) {
       e.preventDefault();
     }
     return;
@@ -359,7 +359,7 @@ export const enforceDecimalInputOnPaste = (
   for (let i = 0; i < text.length; i++) {
     const ch = text.charAt(i);
     if (ch === '.') {
-      if (decimalCount === 0) {
+      if (decimalCount === 0 && maxDecimals > 0) {
         paste += ch;
         decimalCount++;
       }

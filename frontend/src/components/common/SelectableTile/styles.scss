@@ -1,0 +1,25 @@
+@use '@bcgov-nr/nr-theme/design-tokens/variables.scss' as vars;
+@use '@/styles/type' as type;
+
+.selectable-tile {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  block-size: 100%;
+
+  .selectable-tile-title {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding-inline-end: 1.5rem;
+    @include type.type-style('body-compact-01');
+
+    svg {
+      flex-shrink: 0;
+    }
+  }
+
+  .selectable-tile-description {
+    @include type.type-style('body-compact-01');
+  }
+}

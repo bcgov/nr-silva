@@ -66,6 +66,7 @@ class CreateActivityValidationServiceTest {
     LocalDate completionDate = null;
     BigDecimal treatedArea = null;
     BigDecimal actualCost = null;
+    BigDecimal openingGrossArea = null;
 
     CreateActivityRequestDto build() {
       return new CreateActivityRequestDto(
@@ -157,14 +158,15 @@ class CreateActivityValidationServiceTest {
     CreateActivityRequestDto dto = request.build();
     ResponseStatusException exception =
         org.junit.jupiter.api.Assertions.assertThrows(
-            ResponseStatusException.class, () -> service.validate(dto));
+            ResponseStatusException.class, () -> service.validate(dto, request.openingGrossArea));
     assertThat(exception.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
     return exception.getReason();
   }
 
   private void assertValid(Request request) {
     CreateActivityRequestDto dto = request.build();
-    assertThatCode(() -> service.validate(dto)).doesNotThrowAnyException();
+    assertThatCode(() -> service.validate(dto, request.openingGrossArea))
+        .doesNotThrowAnyException();
   }
 
   @Test
@@ -206,6 +208,34 @@ class CreateActivityValidationServiceTest {
     assertValid(request);
     request.plannedDate = LocalDate.now().plusYears(2);
     assertValid(request);
+  }
+
+  @Test
+  @DisplayName("Accepts areas up to the opening gross area")
+  void validate_areasWithinGrossArea_passes() {
+    Request request = new Request();
+    request.openingGrossArea = new BigDecimal("10.5000");
+    assertValid(request);
+
+    request.status = ActivityStatus.COMPLETED;
+    request.completionDate = LocalDate.now();
+    request.treatedArea = new BigDecimal("10.5");
+    assertValid(request);
+  }
+
+  @Test
+  @DisplayName("Rejects planned and treated areas above the opening gross area")
+  void validate_areasAboveGrossArea_rejected() {
+    Request request = new Request();
+    request.status = ActivityStatus.COMPLETED;
+    request.completionDate = LocalDate.now();
+    request.plannedArea = new BigDecimal("12.6");
+    request.treatedArea = new BigDecimal("12.6");
+    request.openingGrossArea = new BigDecimal("12.5000");
+
+    assertThat(errorOf(request))
+        .contains("plannedArea: must not exceed the opening gross area of 12.5 ha")
+        .contains("treatedArea: must not exceed the opening gross area of 12.5 ha");
   }
 
   @Test

@@ -12,6 +12,7 @@ import ca.bc.gov.restapi.results.postgres.repository.SilvMethodCodePostgresRepos
 import ca.bc.gov.restapi.results.postgres.repository.SilvObjectiveCodePostgresRepository;
 import ca.bc.gov.restapi.results.postgres.repository.SilvTechniqueCodePostgresRepository;
 import jakarta.validation.Validator;
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -58,9 +59,11 @@ public class CreateActivityValidationService {
    * Validates the request.
    *
    * @param dto the request
+   * @param openingGrossArea gross area of the opening in hectares; areas are not checked against
+   *     it when null
    * @throws ResponseStatusException with status 400 listing every violation
    */
-  public void validate(CreateActivityRequestDto dto) {
+  public void validate(CreateActivityRequestDto dto, BigDecimal openingGrossArea) {
     List<String> errors = new ArrayList<>();
     if (dto == null) {
       throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "data: must not be null");
@@ -75,6 +78,8 @@ public class CreateActivityValidationService {
     validateCodes(dto, errors);
     validateCodeCombinations(dto, errors);
     validatePlannedDate(dto, errors);
+    validateAreaWithinGrossArea(dto.plannedArea(), PLANNED_AREA, openingGrossArea, errors);
+    validateAreaWithinGrossArea(dto.treatedArea(), TREATED_AREA, openingGrossArea, errors);
 
     if (!errors.isEmpty()) {
       throw badRequest(errors);
@@ -96,6 +101,20 @@ public class CreateActivityValidationService {
       rejectValue(dto.completionDate() != null, COMPLETION_DATE, errors);
       rejectValue(dto.treatedArea() != null, TREATED_AREA, errors);
       rejectValue(dto.actualCost() != null, "actualCost", errors);
+    }
+  }
+
+  private void validateAreaWithinGrossArea(
+      BigDecimal area, String field, BigDecimal openingGrossArea, List<String> errors) {
+    if (area == null || openingGrossArea == null || hasError(errors, field)) {
+      return;
+    }
+    if (area.compareTo(openingGrossArea) > 0) {
+      errors.add(
+          field
+              + ": must not exceed the opening gross area of "
+              + openingGrossArea.stripTrailingZeros().toPlainString()
+              + " ha");
     }
   }
 

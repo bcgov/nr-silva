@@ -1,45 +1,77 @@
-import { useCallback, useEffect, useRef, useState } from "react";
-import { Button, Column, Grid, InlineNotification, Loading, Modal } from '@carbon/react'
-import { generatePath, useBlocker, useNavigate, useParams } from "react-router-dom";
-import { getAddActivityCrumbs, DefaultActivityForm } from "./constants";
-import PageTitle from "@/components/PageTitle";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Button, Column, Grid, InlineNotification, Loading, Modal, ProgressIndicator, ProgressStep } from '@carbon/react';
+import { generatePath, useBlocker, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import API from "@/services/API";
-import { PLACE_HOLDER } from "@/constants";
-import AddActivityForm from "@/components/AddActivityForm";
+import PageTitle from "@/components/PageTitle";
+import AddActivityForm, { ActivityDefinitionCard } from "@/components/AddActivityForm";
+import AddActivityModal from "@/components/Modals/AddActivityModal";
 import LeavePageModal from "@/components/Modals/LeavePageModal";
+import { useActivityOptions, useBasicSilvBaseCodes } from "@/hooks/useActivityCodes";
+import API from "@/services/API";
 import { ApiError } from "@/services/OpenApi";
+import { PLACE_HOLDER } from "@/constants";
+import { DEEP_LINK_PARAMS } from "@/constants/deepLinkConstants";
+import { OPENING_DETAILS_PATH } from "@/routes/paths";
 import { scrollToSection } from "@/utils/InputUtils";
 import { showToast } from "@/utils/Toast";
-import { OPENING_DETAILS_PATH } from "@/routes/paths";
-import { DEEP_LINK_PARAMS } from "@/constants/deepLinkConstants";
-import { ActivityFormType } from "./definitions";
-import { buildCreateActivityPayload, getApiErrorMessage, hasActivityFormData, validateActivityForm } from "./utils";
+import { ACTIVITY_STEPS, DefaultActivityForm, getAddActivityCrumbs } from "./constants";
+import { ActivityDefinitionType, ActivityFormType } from "./definitions";
+import {
+  ACTIVITY_SPECIFICATIONS_FIELDS,
+  buildActivityDefinitionParams,
+  buildCreateActivityPayload,
+  GENERAL_INFORMATION_FIELDS,
+  getApiErrorMessage,
+  hasActivityFormData,
+  parseActivityDefinitionParams,
+  REVIEW_FIELDS,
+  validateActivityDefinition,
+  validateActivityFields,
+} from "./utils";
 
 import "./styles.scss";
 
+const STEP_FIELDS = [GENERAL_INFORMATION_FIELDS, ACTIVITY_SPECIFICATIONS_FIELDS, REVIEW_FIELDS];
+
 const CreateActivity = () => {
-  const param = useParams();
-  const openingId = param.openingId;
+  const { openingId } = useParams();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
+  const [searchParams, setSearchParams] = useSearchParams();
 
   const [form, setForm] = useState<ActivityFormType>(() => structuredClone(DefaultActivityForm));
+  const [currentStep, setCurrentStep] = useState<number>(ACTIVITY_STEPS.generalInformation);
+  const [showRequiredError, setShowRequiredError] = useState(false);
   const [uploadError, setUploadError] = useState<string>();
   const [warnText, setWarnText] = useState<string>();
-  const [pendingStatus, setPendingStatus] = useState<ActivityFormType['status']>();
-  const [isStatusSwitchModalOpen, setIsStatusSwitchModalOpen] = useState(false);
+  const [isEditModalOpen, setIsEditModalOpen] = useState(false);
+  const [pendingDefinition, setPendingDefinition] = useState<ActivityDefinitionType>();
   const [isLeavePageModalOpen, setIsLeavePageModalOpen] = useState(false);
-  const [isNavigationBlocked, setIsNavigationBlocked] = useState(false);
   const bypassBlockerRef = useRef(false);
-  const blocker = useBlocker(useCallback(() => isNavigationBlocked && !bypassBlockerRef.current, [isNavigationBlocked]));
+
+  const parsedDefinition = useMemo(() => parseActivityDefinitionParams(searchParams), [searchParams]);
+  const baseCodesQuery = useBasicSilvBaseCodes();
+  const optionsQuery = useActivityOptions(parsedDefinition.baseCode);
+
+  const isDefinitionLoading = baseCodesQuery.isLoading || (!!parsedDefinition.baseCode && optionsQuery.isLoading);
+  const isDefinitionValid = !!parsedDefinition.status
+    && !!baseCodesQuery.data
+    && !!optionsQuery.data
+    && Object.keys(validateActivityDefinition(
+      parsedDefinition,
+      optionsQuery.data,
+      baseCodesQuery.data.map((base) => base.code).filter((code): code is string => !!code),
+    )).length === 0;
+  const definition = isDefinitionValid ? parsedDefinition as ActivityDefinitionType : undefined;
+
+  const isDirty = hasActivityFormData(form);
+  // Query-param changes (editing the definition) stay on this page, so only block leaving it.
+  const blocker = useBlocker(({ currentLocation, nextLocation }) =>
+    isDirty && !bypassBlockerRef.current && currentLocation.pathname !== nextLocation.pathname);
 
   const openingDetailsActivitiesPath = openingId
     ? `${generatePath(OPENING_DETAILS_PATH, { openingId })}?tab=activities`
     : OPENING_DETAILS_PATH;
-
-
-  const isFilePendingValidation = Boolean(form.file?.value && !form.file?.validatedObj);
 
   useEffect(() => {
     document.title = `Add Activity - Silva`;
@@ -48,11 +80,15 @@ const CreateActivity = () => {
     };
   }, []);
 
+  // Warns before closing or refreshing the browser while the steps contain information.
   useEffect(() => {
-    setIsNavigationBlocked(Boolean(form.status?.value) || hasActivityFormData(form));
-  }, [form]);
-
-  const crumbs = openingId ? getAddActivityCrumbs(openingId) : [];
+    if (!isDirty) return;
+    const handleBeforeUnload = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+    };
+    window.addEventListener('beforeunload', handleBeforeUnload);
+    return () => window.removeEventListener('beforeunload', handleBeforeUnload);
+  }, [isDirty]);
 
   const openingDetailsTombstoneQuery = useQuery({
     queryKey: ["openings", openingId, "tombstone"],
@@ -83,9 +119,9 @@ const CreateActivity = () => {
   });
 
   const createMutation = useMutation({
-    mutationFn: () =>
+    mutationFn: (activityDefinition: ActivityDefinitionType) =>
       API.ActivityEndpointService.createActivity(Number(openingId), {
-        data: buildCreateActivityPayload(form),
+        data: buildCreateActivityPayload(activityDefinition, form),
         file: form.file?.value,
       }),
     onSuccess: async (res) => {
@@ -126,49 +162,82 @@ const CreateActivity = () => {
     },
   });
 
-  const handleStatusChangeAttempt = (newStatus: string) => {
-    const nextStatus = newStatus as NonNullable<ActivityFormType['status']>['value'];
-    if (form.status?.value === nextStatus) return;
+  const leavePage = () => {
+    bypassBlockerRef.current = true;
+    void navigate(openingDetailsActivitiesPath);
+  };
 
-    if (!hasActivityFormData(form)) {
-      setForm((prev) => ({ ...prev, status: { ...prev.status, value: nextStatus } }));
+  const applyDefinition = (next: ActivityDefinitionType) => {
+    setSearchParams(buildActivityDefinitionParams(next), { replace: true });
+  };
+
+  const resetAndApplyDefinition = (next: ActivityDefinitionType) => {
+    fileMutation.reset();
+    setForm(structuredClone(DefaultActivityForm));
+    setCurrentStep(ACTIVITY_STEPS.generalInformation);
+    setShowRequiredError(false);
+    setUploadError(undefined);
+    setWarnText(undefined);
+    applyDefinition(next);
+  };
+
+  const handleDefinitionEdit = (next: ActivityDefinitionType) => {
+    setIsEditModalOpen(false);
+    const isResetRequired = next.status !== definition?.status || next.baseCode !== definition?.baseCode;
+    if (isResetRequired && isDirty) {
+      setPendingDefinition(next);
       return;
     }
-
-    setPendingStatus({ value: nextStatus });
-    setIsStatusSwitchModalOpen(true);
+    if (isResetRequired) {
+      resetAndApplyDefinition(next);
+      return;
+    }
+    applyDefinition(next);
   };
 
-  const handleConfirmStatusSwitch = () => {
-    const nextStatus = pendingStatus?.value;
-    setForm({ ...structuredClone(DefaultActivityForm), status: { ...DefaultActivityForm.status, value: nextStatus } });
-    setIsStatusSwitchModalOpen(false);
-    setPendingStatus(undefined);
+  const handleConfirmDefinitionSwitch = () => {
+    if (pendingDefinition) resetAndApplyDefinition(pendingDefinition);
+    setPendingDefinition(undefined);
   };
 
-  const handleCancelStatusSwitch = () => {
-    setIsStatusSwitchModalOpen(false);
-    setPendingStatus(undefined);
+  const goToStep = (step: number) => {
+    setShowRequiredError(false);
+    setCurrentStep(step);
+    scrollToSection('add-activity-title-col');
+  };
+
+  const validateCurrentStep = () => {
+    if (!definition) return false;
+    const { isValid, form: validated, firstInvalidId } = validateActivityFields(
+      definition.status,
+      form,
+      STEP_FIELDS[currentStep] ?? [],
+      openingDetailsTombstoneQuery.data?.tombstone?.openingGrossArea,
+    );
+    setForm(validated);
+    if (!isValid) {
+      setShowRequiredError(true);
+      scrollToSection(firstInvalidId);
+    }
+    return isValid;
   };
 
   const handleCancel = () => {
-    if (!isNavigationBlocked) {
-      bypassBlockerRef.current = true;
-      void navigate(openingDetailsActivitiesPath);
+    if (isDirty) {
+      setIsLeavePageModalOpen(true);
       return;
     }
-    setIsLeavePageModalOpen(true);
+    leavePage();
   };
 
   const handleLeaveConfirm = () => {
-    bypassBlockerRef.current = true;
     setIsLeavePageModalOpen(false);
-
     if (blocker.state === 'blocked') {
+      bypassBlockerRef.current = true;
       blocker.proceed?.();
       return;
     }
-    void navigate(openingDetailsActivitiesPath);
+    leavePage();
   };
 
   const handleStay = () => {
@@ -176,77 +245,141 @@ const CreateActivity = () => {
     blocker.reset?.();
   };
 
-  const isSubmitDisabled = fileMutation.isPending || createMutation.isPending || isFilePendingValidation;
+  const isUploading = fileMutation.isPending;
+  const isLastStep = currentStep === ACTIVITY_STEPS.review;
+
+  const handleNext = () => {
+    if (isUploading || !validateCurrentStep()) return;
+    goToStep(currentStep + 1);
+  };
 
   const handleSubmit = () => {
-    if (isSubmitDisabled) return;
-
-    const { isValid, form: validated } = validateActivityForm(form);
-    if (!isValid) {
-      setForm(validated);
-      const firstInvalidId = Object.values(validated).find((field) => field?.isInvalid)?.id;
-      scrollToSection(firstInvalidId);
-      return;
-    }
+    if (!definition || isUploading || createMutation.isPending) return;
+    if (!validateCurrentStep()) return;
     setWarnText(undefined);
-    createMutation.mutate();
+    createMutation.mutate(definition);
   };
+
+  const tombstone = openingDetailsTombstoneQuery.data?.tombstone;
 
   return (
     <Grid className="default-grid add-activity-container-grid">
       <Column id="add-activity-title-col" sm={4} md={8} lg={16}>
         <PageTitle
-          title={`Add Activity - Opening ${openingId}`}
+          title="Add activity"
           subtitle={
-            openingDetailsTombstoneQuery.data ?
-              `File ID ${openingDetailsTombstoneQuery.data.tombstone.fileId ?? PLACE_HOLDER}, Cut block ${openingDetailsTombstoneQuery.data.tombstone.cutBlockID ?? PLACE_HOLDER}`
+            tombstone
+              ? `Define activities for File ID ${tombstone.fileId ?? PLACE_HOLDER} and cut block ${tombstone.cutBlockID ?? PLACE_HOLDER}`
               : undefined
           }
-          breadCrumbs={crumbs}
+          breadCrumbs={openingId ? getAddActivityCrumbs(openingId) : []}
         />
       </Column>
 
-      {
-        warnText
-          ? (
+      {isDefinitionLoading ? (
+        <Column sm={4} md={8} lg={16}>
+          <Loading withOverlay={false} />
+        </Column>
+      ) : null}
+
+      {definition ? (
+        <>
+          <Column sm={4} md={8} lg={16}>
+            <ActivityDefinitionCard definition={definition} />
+          </Column>
+
+          <Column sm={4} md={8} lg={16}>
+            <ProgressIndicator className="default-full-width-progress-indicator" currentIndex={currentStep}>
+              <ProgressStep label="General information" description="Step 1" />
+              <ProgressStep label="Activity specifications" description="Step 2" />
+              <ProgressStep label="Review" description="Step 3" />
+            </ProgressIndicator>
+          </Column>
+
+          {warnText ? (
             <Column sm={4} md={8} lg={16}>
-              <InlineNotification lowContrast kind="warning" subtitle={warnText} onCloseButtonClick={() => setWarnText(undefined)} />
+              <InlineNotification
+                lowContrast
+                kind="warning"
+                subtitle={warnText}
+                onCloseButtonClick={() => setWarnText(undefined)}
+              />
             </Column>
-          )
-          : null
-      }
+          ) : null}
 
-      <Column sm={4} md={8} lg={16} xlg={12} max={10}>
-        <AddActivityForm
-          form={form}
-          setForm={setForm}
-          uploadError={uploadError}
-          onUploadErrorDismiss={() => setUploadError(undefined)}
-          onFileAdded={(f) => { setUploadError(undefined); fileMutation.mutate(f); }}
-          isUploading={fileMutation.isPending}
-          onStatusChangeAttempt={handleStatusChangeAttempt}
+          <Column sm={4} md={8} lg={16} xlg={12} max={10}>
+            <AddActivityForm
+              step={currentStep}
+              definition={definition}
+              form={form}
+              setForm={setForm}
+              openingGrossArea={openingDetailsTombstoneQuery.data?.tombstone?.openingGrossArea}
+              showRequiredError={showRequiredError}
+              onRequiredErrorDismiss={() => setShowRequiredError(false)}
+              uploadError={uploadError}
+              onUploadErrorDismiss={() => setUploadError(undefined)}
+              onFileAdded={(file) => { setUploadError(undefined); fileMutation.mutate(file); }}
+              isUploading={isUploading}
+              onEditDefinition={() => setIsEditModalOpen(true)}
+              onEditStep={goToStep}
+            />
+          </Column>
+
+          <Column sm={4} md={8} lg={16} xlg={12} max={10}>
+            <Grid className="default-button-grid">
+              <Column sm={4} md={4} lg={6} max={4} className="default-button-grid-column">
+                {currentStep === ACTIVITY_STEPS.generalInformation ? (
+                  <Button className="default-button" kind="secondary" onClick={handleCancel}>
+                    Cancel
+                  </Button>
+                ) : (
+                  <Button className="default-button" kind="secondary" onClick={() => goToStep(currentStep - 1)}>
+                    Back
+                  </Button>
+                )}
+              </Column>
+              <Column sm={4} md={4} lg={6} max={4} className="default-button-grid-column">
+                {isLastStep ? (
+                  <Button
+                    className="default-button"
+                    kind="primary"
+                    onClick={handleSubmit}
+                    disabled={createMutation.isPending}
+                    renderIcon={createMutation.isPending ? Loading : undefined}
+                  >
+                    Add activity
+                  </Button>
+                ) : (
+                  <Button className="default-button" kind="primary" onClick={handleNext} disabled={isUploading}>
+                    Next
+                  </Button>
+                )}
+              </Column>
+            </Grid>
+          </Column>
+        </>
+      ) : null}
+
+      {!isDefinitionLoading && !definition && openingId ? (
+        <AddActivityModal
+          open
+          openingId={openingId}
+          initialDefinition={parsedDefinition}
+          onClose={leavePage}
+          onSubmit={resetAndApplyDefinition}
         />
-      </Column>
+      ) : null}
 
-      <Column sm={4} md={8} lg={16} xlg={12} max={10}>
-        <Grid className="default-button-grid">
-          <Column sm={4} md={4} lg={6} max={4} className="default-button-grid-column">
-            <Button className="default-button" kind="secondary" onClick={handleCancel}>
-              Cancel
-            </Button>
-          </Column>
-          <Column sm={4} md={4} lg={6} max={4} className="default-button-grid-column">
-            <Button
-              className="default-button"
-              kind="primary"
-              onClick={handleSubmit}
-              renderIcon={createMutation.isPending ? Loading : undefined}
-            >
-              Add activity
-            </Button>
-          </Column>
-        </Grid>
-      </Column>
+      {definition && openingId ? (
+        <AddActivityModal
+          open={isEditModalOpen}
+          openingId={openingId}
+          initialDefinition={definition}
+          submitText="Update activity"
+          onClose={() => setIsEditModalOpen(false)}
+          onSubmit={handleDefinitionEdit}
+        />
+      ) : null}
 
       <LeavePageModal
         open={isLeavePageModalOpen || blocker.state === 'blocked'}
@@ -257,19 +390,19 @@ const CreateActivity = () => {
       />
 
       <Modal
-        open={isStatusSwitchModalOpen}
+        open={!!pendingDefinition}
         className="default-confirm-switch-modal"
-        modalHeading="Switch activity status?"
+        modalHeading="Change activity definition?"
         primaryButtonText="Proceed"
         secondaryButtonText="Cancel"
-        onRequestSubmit={handleConfirmStatusSwitch}
-        onRequestClose={handleCancelStatusSwitch}
-        onSecondarySubmit={handleCancelStatusSwitch}
+        onRequestSubmit={handleConfirmDefinitionSwitch}
+        onRequestClose={() => setPendingDefinition(undefined)}
+        onSecondarySubmit={() => setPendingDefinition(undefined)}
         size="sm"
       >
         <p>
-          Switching activity status will clear all information entered on this form. Are you sure
-          you want to continue?
+          Switching activity status or base will clear all information entered in the steps.
+          Are you sure you want to continue?
         </p>
       </Modal>
     </Grid>
@@ -277,4 +410,3 @@ const CreateActivity = () => {
 };
 
 export default CreateActivity;
-

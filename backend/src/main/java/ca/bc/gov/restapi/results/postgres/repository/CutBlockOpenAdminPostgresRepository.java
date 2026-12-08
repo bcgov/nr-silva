@@ -51,6 +51,16 @@ public interface CutBlockOpenAdminPostgresRepository
   @Lock(LockModeType.PESSIMISTIC_WRITE)
   List<CutBlockOpenAdminEntity> findAllByOpeningId(Long openingId);
 
+  /**
+   * Returns the prime licence CBOA row of an opening, if any.
+   *
+   * @param openingId opening to inspect
+   * @param openingPrimeLicenceInd prime licence indicator, {@code "Y"} for the prime row
+   * @return the first matching row
+   */
+  Optional<CutBlockOpenAdminEntity> findFirstByOpeningIdAndOpeningPrimeLicenceInd(
+      Long openingId, String openingPrimeLicenceInd);
+
   // Mirrors Oracle edit_tenure duplicate-opening check: opening_id IS NOT NULL
   @Query(
       """

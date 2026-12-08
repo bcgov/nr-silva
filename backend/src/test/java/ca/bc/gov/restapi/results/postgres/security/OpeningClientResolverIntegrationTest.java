@@ -55,10 +55,25 @@ class OpeningClientResolverIntegrationTest extends AbstractTestContainerIntegrat
   }
 
   @Test
-  @DisplayName("Ignores obligation and responsibility holders and other client types")
-  void clientNumbersOf_otherHolders_ignored() {
+  @DisplayName("Returns the responsibility holders instead of the obligation holders and licensee")
+  void clientNumbersOf_responsibilityHolder_wins() {
     addCutBlockClient(90000001L, "O", "00010004");
     addCutBlockClient(90000002L, "R", "00010005");
+
+    assertThat(resolver.clientNumbersOf(OPENING_ID)).containsExactly("00010005");
+  }
+
+  @Test
+  @DisplayName("Returns the obligation holders instead of the licensee when there is no R holder")
+  void clientNumbersOf_obligationHolder_winsOverLicensee() {
+    addCutBlockClient(90000001L, "O", "00010004");
+
+    assertThat(resolver.clientNumbersOf(OPENING_ID)).containsExactly("00010004");
+  }
+
+  @Test
+  @DisplayName("Ignores forest file clients that are not licensees")
+  void clientNumbersOf_otherFileClientTypes_ignored() {
     addForestFileClient(90000004L, "C", "00010008");
 
     assertThat(resolver.clientNumbersOf(OPENING_ID)).isEqualTo(Set.of("00010003"));
