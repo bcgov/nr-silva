@@ -359,7 +359,9 @@ export const enforceDecimalInputOnPaste = (
   for (let i = 0; i < text.length; i++) {
     const ch = text.charAt(i);
     if (ch === '.') {
-      if (decimalCount === 0 && maxDecimals > 0) {
+      // Whole-number fields reject decimal pastes rather than turning "12.50" into "1250".
+      if (maxDecimals === 0) return;
+      if (decimalCount === 0) {
         paste += ch;
         decimalCount++;
       }
