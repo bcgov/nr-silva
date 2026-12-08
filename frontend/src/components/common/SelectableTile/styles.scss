@@ -12,6 +12,7 @@
     align-items: center;
     gap: 0.5rem;
     padding-inline-end: 1.5rem;
+    margin-bottom: 1rem;
     @include type.type-style('body-compact-01');
 
     svg {

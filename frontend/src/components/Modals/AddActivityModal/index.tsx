@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Button, Column, ComboBox, Dropdown, DropdownSkeleton, Grid, InlineNotification, Modal, Stack } from "@carbon/react";
+import { Button, Column, ComboBox, DropdownSkeleton, Grid, InlineNotification, Modal, Stack } from "@carbon/react";
 import { Add, EventSchedule, ListChecked } from "@carbon/icons-react";
 import ModalHead from "@/components/Modals/ModalHead";
 import RequiredLabel from "@/components/RequiredLabel";
@@ -150,16 +150,16 @@ const AddActivityModal = ({
           {baseCodesQuery.isLoading ? (
             <DropdownSkeleton />
           ) : (
-            <Dropdown
+            <ComboBox
               id="silv-base-code-dropdown"
               titleText={
                 <RequiredLabel id="silv-base-code-label" htmlFor="silv-base-code-dropdown">
                   Base
                 </RequiredLabel>
               }
-              label="Choose an option"
+              placeholder="Enter or choose an option"
               items={baseCodes}
-              itemToString={(item) => codeDescriptionToDisplayText(item)}
+              itemToString={(item) => (item ? codeDescriptionToDisplayText(item) : '')}
               selectedItem={findByCode(baseCodes, definition.baseCode)}
               onChange={({ selectedItem }) => handleBaseChange(selectedItem?.code ?? undefined)}
               invalid={!!errors.baseCode}
@@ -172,7 +172,7 @@ const AddActivityModal = ({
           <ComboBox
             id="silv-technique-dropdown"
             titleText="Technique"
-            placeholder="Choose an option"
+            placeholder="Enter or choose an option"
             items={techniques}
             itemToString={(item) => (item ? codeDescriptionToDisplayText(item) : '')}
             selectedItem={findByCode(techniques, definition.techniqueCode)}
@@ -187,7 +187,7 @@ const AddActivityModal = ({
           <ComboBox
             id="silv-method-dropdown"
             titleText="Method"
-            placeholder="Choose an option"
+            placeholder="Enter or choose an option"
             items={methods}
             itemToString={(item) => (item ? codeDescriptionToDisplayText(item) : '')}
             selectedItem={findByCode(methods, definition.methodCode)}

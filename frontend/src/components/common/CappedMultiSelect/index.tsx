@@ -46,7 +46,10 @@ const CappedMultiSelect = ({
       id={id}
       className="default-search-multi-select capped-multiselect"
       titleText={titleText}
-      placeholder={getMultiSelectPlaceholderHelper(selectedCodes, `Choose up to ${maxItems} options`)}
+      placeholder={getMultiSelectPlaceholderHelper(
+        selectedCodes,
+        maxItems > 1 ? `Enter or choose up to ${maxItems} options` : "Enter or choose an option",
+      )}
       items={items}
       itemToString={(item) => codeDescriptionToDisplayText(item)}
       itemToElement={renderItem}
@@ -59,6 +62,8 @@ const CappedMultiSelect = ({
       invalidText={invalidText}
       showSkeleton={showSkeleton}
       disabled={disabled}
+      // FilterableMultiSelect ignores the global floating-styles flag; autoAlign lets the menu escape modals.
+      autoAlign
     />
   );
 };

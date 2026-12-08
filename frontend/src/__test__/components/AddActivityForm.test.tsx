@@ -4,6 +4,7 @@ import { render, screen, fireEvent } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import AddActivityForm from '../../components/AddActivityForm';
+import ActivityDefinitionCard from '../../components/AddActivityForm/ActivityDefinitionCard';
 import { ActivityDefinitionType, ActivityFormType } from '../../screens/CreateActivity/definitions';
 import { ACTIVITY_STEPS, DefaultActivityForm } from '../../screens/CreateActivity/constants';
 
@@ -153,6 +154,26 @@ describe('AddActivityForm', () => {
       expect(onEditStep).toHaveBeenCalledWith(ACTIVITY_STEPS.generalInformation);
       await userEvent.click(screen.getByRole('button', { name: /Edit activity specifications/ }));
       expect(onEditStep).toHaveBeenCalledWith(ACTIVITY_STEPS.activitySpecifications);
+    });
+  });
+
+  describe('Activity definition card', () => {
+    const renderCard = (objectiveCodes: string[]) => render(
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <ActivityDefinitionCard definition={{ status: 'PLANNED', baseCode: 'SU', objectiveCodes }} />
+      </QueryClientProvider>
+    );
+
+    it('shows a single objective as code and description', async () => {
+      renderCard(['O1']);
+      expect(await screen.findByText('O1 - Objective one')).toBeInTheDocument();
+    });
+
+    it('shows several objectives as codes, with descriptions in tooltips', async () => {
+      renderCard(['O1', 'O2']);
+      expect(await screen.findByRole('button', { name: 'O1' })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'O2' })).toBeInTheDocument();
+      expect(screen.queryByText('O1 - Objective one')).not.toBeInTheDocument();
     });
   });
 });

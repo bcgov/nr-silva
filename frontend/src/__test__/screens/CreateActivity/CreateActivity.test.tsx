@@ -7,6 +7,7 @@ import { DateTime } from 'luxon';
 import CreateActivity from '../../../screens/CreateActivity';
 import { ActivityDefinitionType, ActivityFormType } from '../../../screens/CreateActivity/definitions';
 import API from '../../../services/API';
+import { ApiError } from '../../../services/OpenApi';
 import { showToast } from '../../../utils/Toast';
 
 const mockNavigate = vi.fn();
@@ -56,15 +57,18 @@ type FormMockProps = {
   setForm: React.Dispatch<React.SetStateAction<ActivityFormType>>;
   showRequiredError?: boolean;
   onEditDefinition: () => void;
+  onFileAdded: (file: File) => void;
+  isUploading: boolean;
 };
 
+const mockFile = new File(['{}'], 'activity.geojson');
 const tomorrow = DateTime.now().plus({ days: 1 }).toFormat('yyyy-MM-dd');
 
 vi.mock('../../../components/AddActivityForm', () => ({
   ActivityDefinitionCard: ({ definition }: { definition: ActivityDefinitionType }) => (
     <div data-testid="definition">{`${definition.status}:${definition.baseCode}`}</div>
   ),
-  default: ({ step, form, setForm, showRequiredError, onEditDefinition }: FormMockProps) => (
+  default: ({ step, form, setForm, showRequiredError, onEditDefinition, onFileAdded, isUploading }: FormMockProps) => (
     <div>
       <span data-testid="step">{step}</span>
       <span data-testid="required-error">{String(Boolean(showRequiredError))}</span>
@@ -80,6 +84,15 @@ vi.mock('../../../components/AddActivityForm', () => ({
         fill-valid
       </button>
       <button onClick={onEditDefinition}>edit-definition</button>
+      <span data-testid="uploading">{String(isUploading)}</span>
+      <button
+        onClick={() => {
+          setForm((f) => ({ ...f, file: { ...f.file, value: mockFile } }));
+          onFileAdded(mockFile);
+        }}
+      >
+        add-file
+      </button>
     </div>
   ),
 }));
@@ -165,5 +178,17 @@ describe('CreateActivity', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Proceed' }));
     expect(await screen.findByTestId('definition')).toHaveTextContent('PLANNED:SP');
     expect(screen.getByTestId('step')).toHaveTextContent('0');
+  });
+
+  it('keeps the upload loading while a 401 upload waits for the token refresh retry', async () => {
+    vi.mocked(API.ActivityEndpointService.uploadActivitySpatial).mockRejectedValue(
+      new ApiError({} as never, { status: 401, statusText: 'Unauthorized', url: '/api', body: null } as never, 'Unauthorized')
+    );
+    renderScreen('?status=PLANNED&base=SU');
+    await userEvent.click(await screen.findByText('add-file'));
+
+    await waitFor(() => expect(API.ActivityEndpointService.uploadActivitySpatial).toHaveBeenCalled());
+    expect(screen.getByTestId('uploading')).toHaveTextContent('true');
+    expect(screen.getByRole('button', { name: 'Next' })).toBeDisabled();
   });
 });

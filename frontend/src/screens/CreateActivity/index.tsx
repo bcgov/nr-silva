@@ -247,7 +247,9 @@ const CreateActivity = () => {
     blocker.reset?.();
   };
 
-  const isUploading = fileMutation.isPending;
+  // A 401 settles the mutation before the token refresh retries it, so an unresolved file still counts as uploading.
+  const isAwaitingFileResult = !!form.file?.value && !form.file.validatedObj && !form.file.isInvalid && !uploadError;
+  const isUploading = fileMutation.isPending || isAwaitingFileResult;
   const isLastStep = currentStep === ACTIVITY_STEPS.review;
 
   const handleNext = () => {
@@ -309,7 +311,7 @@ const CreateActivity = () => {
             </Column>
           ) : null}
 
-          <Column sm={4} md={8} lg={16} xlg={12} max={10}>
+          <Column sm={4} md={8} lg={16} xlg={12} max={8}>
             <AddActivityForm
               step={currentStep}
               definition={definition}

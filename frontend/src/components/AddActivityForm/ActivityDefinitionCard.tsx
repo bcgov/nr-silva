@@ -1,7 +1,8 @@
-import { Column } from "@carbon/react";
+import { Column, DefinitionTooltip } from "@carbon/react";
 import { CardContainer, CardItem, CardTitle } from "@/components/Card";
 import { useActivityOptions, useBasicSilvBaseCodes } from "@/hooks/useActivityCodes";
-import { PLACE_HOLDER } from "@/constants";
+import { PLACE_HOLDER, UNIQUE_CHARACTERS_UNICODE } from "@/constants";
+import { CodeDescriptionDto } from "@/services/OpenApi";
 import { ActivityDefinitionType } from "@/screens/CreateActivity/definitions";
 import { getActivityStatusLabel, getCodeLabel } from "@/screens/CreateActivity/utils";
 
@@ -9,6 +10,27 @@ import './styles.scss';
 
 type ActivityDefinitionCardProps = {
   definition: ActivityDefinitionType;
+};
+
+/** A single objective reads "code - description"; several show codes with the description in a tooltip. */
+const renderObjectives = (objectives: CodeDescriptionDto[], codes: string[]) => {
+  if (codes.length === 0) return PLACE_HOLDER;
+  if (codes.length === 1) return getCodeLabel(objectives, codes[0]);
+  return (
+    <span>
+      {codes.map((code, index) => (
+        <span key={code}>
+          <DefinitionTooltip
+            definition={objectives.find((item) => item.code === code)?.description ?? code}
+            openOnHover
+          >
+            {code}
+          </DefinitionTooltip>
+          {index < codes.length - 1 ? ` ${UNIQUE_CHARACTERS_UNICODE.BULLET} ` : null}
+        </span>
+      ))}
+    </span>
+  );
 };
 
 /** Summary of the setup-modal choices shown above the wizard steps. */
@@ -34,8 +56,8 @@ const ActivityDefinitionCard = ({ definition }: ActivityDefinitionCardProps) => 
           <CardItem label="Method" showSkeleton={optionsQuery.isLoading}>
             {getCodeLabel(combinations.map((c) => c.method), definition.methodCode)}
           </CardItem>
-          <CardItem label="Objectives">
-            {definition.objectiveCodes.length ? definition.objectiveCodes.join(', ') : PLACE_HOLDER}
+          <CardItem label="Objectives" showSkeleton={optionsQuery.isLoading}>
+            {renderObjectives(optionsQuery.data?.objectives ?? [], definition.objectiveCodes)}
           </CardItem>
         </div>
       </Column>

@@ -88,7 +88,7 @@ describe('AddActivityModal', () => {
       initialDefinition: { status: 'PLANNED', baseCode: 'SU', objectiveCodes: [] },
       submitText: 'Update activity',
     });
-    expect(await screen.findByRole('combobox', { name: /Base/ })).toHaveTextContent('SU - Survey');
+    expect(await screen.findByRole('combobox', { name: /Base/ })).toHaveValue('SU - Survey');
     await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
     expect(onClose).toHaveBeenCalled();
     expect(screen.getByRole('button', { name: /Update activity/ })).toBeInTheDocument();
