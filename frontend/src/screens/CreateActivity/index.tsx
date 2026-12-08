@@ -133,6 +133,8 @@ const CreateActivity = () => {
       await Promise.allSettled([
         queryClient.invalidateQueries({ queryKey: ['opening', numericOpeningId, 'activities'], refetchType: 'all' }),
         queryClient.invalidateQueries({ queryKey: ['opening', 'map', numericOpeningId], refetchType: 'all' }),
+        // Tombstone keys use the route's string opening ID.
+        queryClient.invalidateQueries({ queryKey: ['openings', openingId, 'tombstone'], refetchType: 'all' }),
       ]);
       const deepLink = res.activityId
         ? `${openingDetailsActivitiesPath}&${DEEP_LINK_PARAMS.activityId}=${res.activityId}`

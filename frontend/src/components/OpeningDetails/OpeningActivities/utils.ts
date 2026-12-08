@@ -1,6 +1,6 @@
-import { PLACE_HOLDER, UNIQUE_CHARACTERS_UNICODE } from "@/constants";
-import { CodeDescriptionDto, OpeningDetailsActivitiesActivitiesDto } from "@/services/OpenApi";
-import { codeDescriptionToDisplayText, extractCodesFromCodeDescriptionArr } from "@/utils/multiSelectUtils";
+import { PLACE_HOLDER } from "@/constants";
+import { OpeningDetailsActivitiesActivitiesDto } from "@/services/OpenApi";
+import { formatCodeDescriptionList } from "@/utils/multiSelectUtils";
 
 /**
  * Generates tooltip definitions and display text for objectives.
@@ -45,23 +45,4 @@ export const formatActivityFundingSources = (
   return formatCodeDescriptionList(
     data.fundingSources?.length ? data.fundingSources : [data.funding]
   );
-};
-
-const formatCodeDescriptionList = (
-  items: (CodeDescriptionDto | null | undefined)[],
-): { tooltipDefinition: string[]; displayText: string } => {
-  const validItems = items.filter(
-    (item): item is CodeDescriptionDto => item != null && codeDescriptionToDisplayText(item) !== PLACE_HOLDER
-  );
-
-  const tooltipDefinition: string[] = validItems.map((item) => codeDescriptionToDisplayText(item));
-
-  const displayText = extractCodesFromCodeDescriptionArr(validItems)
-    .filter((code) => code != null && code !== '')
-    .join(` ${UNIQUE_CHARACTERS_UNICODE.BULLET} `);
-
-  return {
-    tooltipDefinition,
-    displayText: displayText.length ? displayText : PLACE_HOLDER,
-  };
 };
