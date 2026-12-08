@@ -53,6 +53,9 @@
     }
 
     .activity-table-container {
+      // Wide tables scroll inside the accordion instead of stretching past it.
+      overflow-x: auto;
+
       .#{vars.$bcgov-prefix}--table-toolbar {
         position: sticky;
         left: 0;
