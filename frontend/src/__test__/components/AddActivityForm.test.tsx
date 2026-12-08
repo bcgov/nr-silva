@@ -118,6 +118,13 @@ describe('AddActivityForm', () => {
       expect(onFileAdded).toHaveBeenCalledWith(file);
       expect(await screen.findByText('map.geojson')).toBeInTheDocument();
     });
+
+    it('keeps a failed upload marked invalid after its notification is dismissed', async () => {
+      const initialForm = structuredClone(DefaultActivityForm);
+      initialForm.file = { ...initialForm.file, value: new File(['{}'], 'map.geojson'), isInvalid: true };
+      renderForm({ step: ACTIVITY_STEPS.activitySpecifications, initialForm });
+      expect(await screen.findByText('Remove or replace the invalid activity map')).toBeInTheDocument();
+    });
   });
 
   describe('Review step', () => {

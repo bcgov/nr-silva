@@ -79,6 +79,8 @@ const ActivitySpecificationsStep = ({
   };
 
   const validated = form.file?.validatedObj;
+  // Stays invalid after the upload notification is dismissed, until the file is removed or replaced.
+  const isFileInvalid = !isUploading && (!!uploadError || !!form.file?.isInvalid);
 
   return (
     <>
@@ -116,8 +118,8 @@ const ActivitySpecificationsStep = ({
               name={form.file.value.name}
               status={isUploading ? "uploading" : "edit"}
               onDelete={handleFileDelete}
-              invalid={!!uploadError}
-              errorSubject={uploadError}
+              invalid={isFileInvalid}
+              errorSubject={uploadError || (isFileInvalid ? "Remove or replace the invalid activity map" : undefined)}
             />
           ) : (
             <FileUploaderDropContainer
