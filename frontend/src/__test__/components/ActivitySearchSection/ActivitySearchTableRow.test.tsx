@@ -308,6 +308,32 @@ describe('ActivitySearchTableRow', () => {
     expect(screen.getByTestId('spatial-checkbox-ACT-002')).toBeInTheDocument();
   });
 
+  it('renders every funding source when the activity has several', () => {
+    const { wrapper } = renderWithProviders();
+    render(
+      <table>
+        <tbody>
+          <ActivitySearchTableRow
+            headers={[{ key: 'fundingSource' as const, header: 'Funding Source', selected: true }]}
+            rowData={{
+              ...mockActivityData,
+              fundingSources: [
+                { code: 'FUND-001', description: 'Funding Source 1' },
+                { code: 'FUND-002', description: 'Funding Source 2' },
+              ],
+            }}
+            showMap={false}
+            selectedRows={[]}
+            handleRowSelection={vi.fn()}
+          />
+        </tbody>
+      </table>,
+      { wrapper }
+    );
+
+    expect(screen.getByText('FUND-001 • FUND-002')).toBeInTheDocument();
+  });
+
   it('renders opening client information when available', () => {
     const { wrapper } = renderWithProviders();
     const headersWithClient = [

@@ -64,7 +64,7 @@ export const CreateOpeningForm = ({ type: _type, currentStep, setCurrentStep }: 
         if (f.file?.value !== uploadedFile) return f;
         return {
           ...f,
-          file: { ...f.file, validatedObj: data },
+          file: { ...f.file, validatedObj: data, isInvalid: false },
           openingGrossArea: f.openingGrossArea
             ? {
               ...f.openingGrossArea,
@@ -83,7 +83,7 @@ export const CreateOpeningForm = ({ type: _type, currentStep, setCurrentStep }: 
       const message = body?.detail ?? body?.message;
       setForm((f: CreateOpeningFormType) => ({
         ...f,
-        file: f.file?.value === uploadedFile ? { ...f.file, validatedObj: undefined } : f.file,
+        file: f.file?.value === uploadedFile ? { ...f.file, validatedObj: undefined, isInvalid: true } : f.file,
       }));
       setUploadError(message || 'File upload failed. Please try again.');
     }
@@ -181,6 +181,10 @@ export const CreateOpeningForm = ({ type: _type, currentStep, setCurrentStep }: 
     setCurrentStep(Math.max(0, currentStep - 1));
   };
 
+  // A 401 settles the mutation before the token refresh retries it, so an unresolved file still counts as uploading.
+  const isAwaitingFileResult = !!form.file?.value && !form.file.validatedObj && !form.file.isInvalid && !uploadError;
+  const isUploading = fileMutation.isPending || isAwaitingFileResult;
+
   const handleNext = () => {
     if (currentStep === 0) {
       const { isValid, form: validatedForm } = validateStepOne(form);
@@ -275,7 +279,7 @@ export const CreateOpeningForm = ({ type: _type, currentStep, setCurrentStep }: 
                   uploadError={uploadError}
                   onUploadErrorDismiss={() => setUploadError(undefined)}
                   onFileAdded={(f) => { setUploadError(undefined); fileMutation.mutate(f); }}
-                  isUploading={fileMutation.isPending}
+                  isUploading={isUploading}
                 />
                 : null
             }
@@ -329,14 +333,14 @@ export const CreateOpeningForm = ({ type: _type, currentStep, setCurrentStep }: 
                     className="default-button"
                     kind="primary"
                     onClick={handleCreate}
-                    disabled={fileMutation.isPending || tenureValidationMutation.isPending || createMutation.isPending}
+                    disabled={isUploading || tenureValidationMutation.isPending || createMutation.isPending}
                     renderIcon={createMutation.isPending ? Loading : undefined}
                   >
                     Create new opening
                   </Button>
                 ) :
                 (
-                  <Button className="default-button" kind="primary" onClick={handleNext} renderIcon={ArrowRight} disabled={fileMutation.isPending || tenureValidationMutation.isPending}>
+                  <Button className="default-button" kind="primary" onClick={handleNext} renderIcon={ArrowRight} disabled={isUploading || tenureValidationMutation.isPending}>
                     Next
                   </Button>
                 )

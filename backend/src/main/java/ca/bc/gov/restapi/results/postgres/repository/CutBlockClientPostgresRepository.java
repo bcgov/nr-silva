@@ -16,13 +16,16 @@ public interface CutBlockClientPostgresRepository
 
   boolean existsByCbSkeyAndClientNumber(Long cbSkey, String clientNumber);
 
-  /** Obligation (O) and responsibility (R) client numbers of the cut blocks of the opening. */
+  /** Client numbers of the given type on the cut block of the opening's primary tenure. */
   @Query(
       """
       SELECT DISTINCT cbc.clientNumber
       FROM CutBlockOpenAdminEntity cboa
       JOIN CutBlockClientEntity cbc ON cbc.cbSkey = cboa.cbSkey
-      WHERE cboa.openingId = :openingId AND cbc.cutBlockClientTypeCode IN ('O', 'R')
+      WHERE cboa.openingId = :openingId
+        AND cboa.openingPrimeLicenceInd = 'Y'
+        AND cbc.cutBlockClientTypeCode = :typeCode
       """)
-  List<String> findObligationClientNumbersByOpeningId(@Param("openingId") Long openingId);
+  List<String> findClientNumbersByOpeningIdAndType(
+      @Param("openingId") Long openingId, @Param("typeCode") String typeCode);
 }

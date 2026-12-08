@@ -80,17 +80,13 @@ class CreateActivityServiceIntegrationTest extends AbstractTestContainerIntegrat
         new BigDecimal("1500"),
         null,
         null,
-        null,
-        null,
-        null,
-        null,
         null);
   }
 
   private CreateActivityRequestDto completed() {
     return new CreateActivityRequestDto(
         ActivityStatus.COMPLETED,
-        "HC",
+        "FE",
         "CG",
         "BAGS",
         List.of("A", "AC", "AHM", "ALP", "AMD"),
@@ -103,11 +99,7 @@ class CreateActivityServiceIntegrationTest extends AbstractTestContainerIntegrat
         null,
         LocalDate.now().minusDays(5),
         new BigDecimal("28.5"),
-        new BigDecimal("1200"),
-        null,
-        null,
-        null,
-        null);
+        new BigDecimal("1200"));
   }
 
   private Map<String, Object> activityRow(Long activityId) {
@@ -147,16 +139,16 @@ class CreateActivityServiceIntegrationTest extends AbstractTestContainerIntegrat
             OPENING_ID);
 
     CreateActivityResponseDto response =
-        service.createActivity(OPENING_ID, planned("HC", "  first comment "));
+        service.createActivity(OPENING_ID, planned("FE", "  first comment "));
 
     assertThat(response.openingId()).isEqualTo(OPENING_ID);
     assertThat(response.status()).isEqualTo(ActivityStatus.PLANNED);
-    assertThat(response.baseCode()).isEqualTo("HC");
+    assertThat(response.baseCode()).isEqualTo("FE");
 
     Map<String, Object> row = activityRow(response.activityId());
     assertThat(row)
         .containsEntry("opening_id", OPENING_ID)
-        .containsEntry("silv_base_code", "HC")
+        .containsEntry("silv_base_code", "FE")
         .containsEntry("results_ind", "N")
         .containsEntry("silv_activity_measurement_code", "HA")
         .containsEntry("activity_licensee_id", "LIC-1")
@@ -238,7 +230,7 @@ class CreateActivityServiceIntegrationTest extends AbstractTestContainerIntegrat
   @Test
   @DisplayName("Saves the comment as an activity comment")
   void createActivity_withComment_savesLinkedComment() {
-    Long id = service.createActivity(OPENING_ID, planned("HC", "  first comment ")).activityId();
+    Long id = service.createActivity(OPENING_ID, planned("FE", "  first comment ")).activityId();
     entityManager.flush();
 
     var comments = commentRepository.getCommentById(null, id, null, null, null);
@@ -252,7 +244,7 @@ class CreateActivityServiceIntegrationTest extends AbstractTestContainerIntegrat
   @Test
   @DisplayName("Does not save a comment when it is blank")
   void createActivity_blankComment_savesNoComment() {
-    Long id = service.createActivity(OPENING_ID, planned("HC", "   ")).activityId();
+    Long id = service.createActivity(OPENING_ID, planned("FE", "   ")).activityId();
     entityManager.flush();
 
     assertThat(commentRepository.getCommentById(null, id, null, null, null)).isEmpty();
@@ -261,7 +253,7 @@ class CreateActivityServiceIntegrationTest extends AbstractTestContainerIntegrat
   @Test
   @DisplayName("Numbers activities under the opening in sequence")
   void createActivity_twice_incrementsSequenceNumber() {
-    Long first = service.createActivity(OPENING_ID, planned("HC", null)).activityId();
+    Long first = service.createActivity(OPENING_ID, planned("FE", null)).activityId();
     Long second = service.createActivity(OPENING_ID, planned("FE", null)).activityId();
 
     Integer firstSeq = (Integer) activityRow(first).get("activity_tu_seq_no");
@@ -281,80 +273,9 @@ class CreateActivityServiceIntegrationTest extends AbstractTestContainerIntegrat
     jdbcTemplate.queryForObject(
         "SELECT setval('silva.activity_treatment_unit_id_seq', 1)", Long.class);
 
-    Long id = service.createActivity(OPENING_ID, planned("HC", "note")).activityId();
+    Long id = service.createActivity(OPENING_ID, planned("FE", "note")).activityId();
 
     assertThat(id).isGreaterThan(maxId);
-  }
-
-  private CreateActivityRequestDto withBaseFields(
-      ActivityStatus status,
-      String base,
-      Integer spots,
-      Integer plannedPlots,
-      Integer actualPlots,
-      Long minPlots) {
-    boolean completed = status == ActivityStatus.COMPLETED;
-    return new CreateActivityRequestDto(
-        status,
-        base,
-        null,
-        null,
-        null,
-        List.of("BCP"),
-        null,
-        null,
-        null,
-        completed ? null : LocalDate.now().plusDays(30),
-        completed ? null : new BigDecimal("5.0"),
-        null,
-        completed ? LocalDate.now().minusDays(1) : null,
-        completed ? new BigDecimal("5.0") : null,
-        null,
-        spots,
-        plannedPlots,
-        actualPlots,
-        minPlots);
-  }
-
-  @Test
-  @DisplayName("Saves SP target prepared spots")
-  void createActivity_sp_savesTargetPreparedSpots() {
-    Map<String, Object> row =
-        activityRow(
-            service
-                .createActivity(
-                    OPENING_ID, withBaseFields(ActivityStatus.PLANNED, "SP", 25, null, null, null))
-                .activityId());
-
-    assertThat(row)
-        .containsEntry("silv_base_code", "SP")
-        .containsEntry("target_prepared_spots", 25);
-  }
-
-  @Test
-  @DisplayName("Saves SU planned plots when planned, and planned plus actual plots when completed")
-  void createActivity_su_savesPlotCountsByStatus() {
-    Map<String, Object> planned =
-        activityRow(
-            service
-                .createActivity(
-                    OPENING_ID, withBaseFields(ActivityStatus.PLANNED, "SU", null, 7, null, 3L))
-                .activityId());
-    Map<String, Object> completed =
-        activityRow(
-            service
-                .createActivity(
-                    OPENING_ID, withBaseFields(ActivityStatus.COMPLETED, "SU", null, 5, 8, 4L))
-                .activityId());
-
-    assertThat(planned)
-        .containsEntry("survey_planned_num_plots", 7)
-        .containsEntry("survey_min_plots_per_stratum", 3L);
-    assertThat(planned.get("survey_actual_num_plots")).isNull();
-    assertThat(completed)
-        .containsEntry("survey_planned_num_plots", 5)
-        .containsEntry("survey_actual_num_plots", 8)
-        .containsEntry("survey_min_plots_per_stratum", 4L);
   }
 
   @Test
@@ -363,7 +284,7 @@ class CreateActivityServiceIntegrationTest extends AbstractTestContainerIntegrat
     CreateActivityRequestDto request =
         new CreateActivityRequestDto(
             ActivityStatus.COMPLETED,
-            "HC",
+            "FE",
             null,
             null,
             null,
@@ -376,10 +297,6 @@ class CreateActivityServiceIntegrationTest extends AbstractTestContainerIntegrat
             null,
             LocalDate.now().plusDays(3),
             new BigDecimal("5.0"),
-            null,
-            null,
-            null,
-            null,
             null);
 
     Map<String, Object> row = activityRow(service.createActivity(OPENING_ID, request).activityId());
@@ -417,7 +334,7 @@ class CreateActivityServiceIntegrationTest extends AbstractTestContainerIntegrat
         service
             .createActivity(
                 OPENING_ID,
-                planned("HC", null),
+                planned("FE", null),
                 "activity.geojson",
                 () -> SQUARE_GEOJSON.getBytes(UTF_8))
             .activityId();
@@ -448,7 +365,7 @@ class CreateActivityServiceIntegrationTest extends AbstractTestContainerIntegrat
 
     Long id =
         service
-            .createActivity(OPENING_ID, planned("HC", null), "activity.geojson", () -> file)
+            .createActivity(OPENING_ID, planned("FE", null), "activity.geojson", () -> file)
             .activityId();
     entityManager.flush();
 
@@ -464,7 +381,7 @@ class CreateActivityServiceIntegrationTest extends AbstractTestContainerIntegrat
   @Test
   @DisplayName("Saves no geometry when there is no file")
   void createActivity_withoutFile_savesNoGeometry() {
-    Long id = service.createActivity(OPENING_ID, planned("HC", null)).activityId();
+    Long id = service.createActivity(OPENING_ID, planned("FE", null)).activityId();
     entityManager.flush();
 
     Integer count =
@@ -483,7 +400,7 @@ class CreateActivityServiceIntegrationTest extends AbstractTestContainerIntegrat
         jdbcTemplate.queryForObject(
             "SELECT COUNT(*) FROM silva.activity_treatment_unit", Integer.class);
 
-    CreateActivityRequestDto request = planned("HC", "comment");
+    CreateActivityRequestDto request = planned("FE", "comment");
     Supplier<byte[]> invalidFile = () -> "not a spatial file".getBytes(UTF_8);
 
     assertThatThrownBy(
@@ -520,7 +437,7 @@ class CreateActivityServiceIntegrationTest extends AbstractTestContainerIntegrat
         service
             .createActivity(
                 OPENING_ID,
-                planned("HC", null),
+                planned("FE", null),
                 "activity.geojson",
                 () -> SQUARE_GEOJSON.getBytes(UTF_8))
             .activityId();
@@ -536,7 +453,7 @@ class CreateActivityServiceIntegrationTest extends AbstractTestContainerIntegrat
         "POLYGON((800000 1400000, 800100 1400000, 800100 1400100, 800000 1400100, 800000"
             + " 1400000))");
     int before = activityCount();
-    CreateActivityRequestDto request = planned("HC", null);
+    CreateActivityRequestDto request = planned("FE", null);
     Supplier<byte[]> file = () -> SQUARE_GEOJSON.getBytes(UTF_8);
 
     assertThatThrownBy(() -> service.createActivity(OPENING_ID, request, "activity.geojson", file))
@@ -560,7 +477,7 @@ class CreateActivityServiceIntegrationTest extends AbstractTestContainerIntegrat
   @DisplayName("Rejects a user with a role only for another client and saves nothing")
   void createActivity_roleForAnotherClient_forbidden() {
     int before = activityCount();
-    CreateActivityRequestDto request = planned("HC", null);
+    CreateActivityRequestDto request = planned("FE", null);
 
     assertThatThrownBy(() -> service.createActivity(OPENING_ID, request))
         .isInstanceOfSatisfying(
@@ -574,7 +491,7 @@ class CreateActivityServiceIntegrationTest extends AbstractTestContainerIntegrat
   @WithMockJwt(cognitoGroups = {"Viewer"})
   @DisplayName("Rejects a user with only the viewer role")
   void createActivity_viewerOnly_forbidden() {
-    CreateActivityRequestDto request = planned("HC", null);
+    CreateActivityRequestDto request = planned("FE", null);
 
     assertThatThrownBy(() -> service.createActivity(OPENING_ID, request))
         .isInstanceOfSatisfying(
@@ -583,9 +500,60 @@ class CreateActivityServiceIntegrationTest extends AbstractTestContainerIntegrat
   }
 
   @Test
+  @DisplayName("Rejects a technique and method that cannot be used with the base and saves nothing")
+  void createActivity_combinationNotValidForBase_rejectedAndNothingSaved() {
+    int before = activityCount();
+    CreateActivityRequestDto request = planned("HC", null);
+
+    assertThatThrownBy(() -> service.createActivity(OPENING_ID, request))
+        .isInstanceOfSatisfying(
+            ResponseStatusException.class,
+            exception -> {
+              assertThat(exception.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+              assertThat(exception.getReason())
+                  .contains("techniqueCode: 'CG' is not valid for base HC");
+            });
+    assertThat(activityCount()).isEqualTo(before);
+  }
+
+  @Test
+  @DisplayName("Rejects an area above the opening gross area and saves nothing")
+  void createActivity_areaAboveGrossArea_rejectedAndNothingSaved() {
+    int before = activityCount();
+    // The opening has no gross area, so the prime cut block's 79.4 ha applies
+    CreateActivityRequestDto request =
+        new CreateActivityRequestDto(
+            ActivityStatus.PLANNED,
+            "FE",
+            "CG",
+            "BAGS",
+            List.of("A"),
+            List.of("BCP"),
+            null,
+            null,
+            null,
+            LocalDate.now().plusDays(30),
+            new BigDecimal("79.5"),
+            null,
+            null,
+            null,
+            null);
+
+    assertThatThrownBy(() -> service.createActivity(OPENING_ID, request))
+        .isInstanceOfSatisfying(
+            ResponseStatusException.class,
+            exception -> {
+              assertThat(exception.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+              assertThat(exception.getReason())
+                  .contains("plannedArea: must not exceed the opening gross area of 79.4 ha");
+            });
+    assertThat(activityCount()).isEqualTo(before);
+  }
+
+  @Test
   @DisplayName("Rejects everyone for an opening without clients")
   void createActivity_openingWithoutClients_forbidden() {
-    CreateActivityRequestDto request = planned("HC", null);
+    CreateActivityRequestDto request = planned("FE", null);
 
     assertThatThrownBy(() -> service.createActivity(OPENING_WITHOUT_CLIENTS, request))
         .isInstanceOfSatisfying(
@@ -593,24 +561,41 @@ class CreateActivityServiceIntegrationTest extends AbstractTestContainerIntegrat
             exception -> assertThat(exception.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN));
   }
 
-  @Test
-  @WithMockJwt(cognitoGroups = {"Planner_00010004"})
-  @DisplayName("Allows a holder of the obligation on the cut block")
-  void createActivity_obligationHolder_allowed() {
+  private void givenObligationHolder(String clientNumber) {
     jdbcTemplate.update(
         "INSERT INTO silva.cut_block_client (cblk_client_skey, cb_skey, "
             + "cut_block_client_type_code, client_locn_code, client_number, revision_count, "
             + "entry_userid, entry_timestamp, update_userid, update_timestamp) "
-            + "VALUES (90000001, 189945, 'O', '00', '00010004', 1, 'TEST', now(), 'TEST', now())");
+            + "VALUES (90000001, 189945, 'O', '00', ?, 1, 'TEST', now(), 'TEST', now())",
+        clientNumber);
+  }
 
-    assertThat(service.createActivity(OPENING_ID, planned("HC", null)).activityId()).isNotNull();
+  @Test
+  @WithMockJwt(cognitoGroups = {"Planner_00010004"})
+  @DisplayName("Lets the obligation holder on the cut block create an activity")
+  void createActivity_obligationHolder_saves() {
+    givenObligationHolder("00010004");
+
+    assertThat(service.createActivity(OPENING_ID, planned("FE", null)).activityId()).isNotNull();
+  }
+
+  @Test
+  @DisplayName("Rejects the licensee when the cut block has an obligation holder")
+  void createActivity_licenseeWithObligationHolder_forbidden() {
+    givenObligationHolder("00010004");
+    CreateActivityRequestDto request = planned("FE", null);
+
+    assertThatThrownBy(() -> service.createActivity(OPENING_ID, request))
+        .isInstanceOfSatisfying(
+            ResponseStatusException.class,
+            exception -> assertThat(exception.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN));
   }
 
   @Test
   @WithMockJwt(cognitoGroups = {})
   @DisplayName("Reports an unknown opening as not found before checking access")
   void createActivity_unknownOpening_notFoundBeforeForbidden() {
-    CreateActivityRequestDto request = planned("HC", null);
+    CreateActivityRequestDto request = planned("FE", null);
 
     assertThatThrownBy(() -> service.createActivity(-1L, request))
         .isInstanceOf(NotFoundGenericException.class);
@@ -640,7 +625,7 @@ class CreateActivityServiceIntegrationTest extends AbstractTestContainerIntegrat
   @DisplayName("Does not read the file of an unknown opening")
   void createActivity_unknownOpening_doesNotReadFile() {
     AtomicInteger calls = new AtomicInteger();
-    CreateActivityRequestDto request = planned("HC", null);
+    CreateActivityRequestDto request = planned("FE", null);
     Supplier<byte[]> reader = failingReader(calls, new IllegalStateException("scanned"));
 
     assertThatThrownBy(() -> service.createActivity(-1L, request, "activity.geojson", reader))
@@ -654,7 +639,7 @@ class CreateActivityServiceIntegrationTest extends AbstractTestContainerIntegrat
   @DisplayName("Does not read the file when the user has no access")
   void createActivity_forbidden_doesNotReadFile() {
     AtomicInteger calls = new AtomicInteger();
-    CreateActivityRequestDto request = planned("HC", null);
+    CreateActivityRequestDto request = planned("FE", null);
     Supplier<byte[]> reader = failingReader(calls, new IllegalStateException("scanned"));
 
     assertThatThrownBy(

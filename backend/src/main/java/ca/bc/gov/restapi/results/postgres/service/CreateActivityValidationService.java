@@ -5,12 +5,14 @@ import ca.bc.gov.restapi.results.common.repository.GenericCodeRepository;
 import ca.bc.gov.restapi.results.common.util.DateUtil;
 import ca.bc.gov.restapi.results.postgres.dto.CreateActivityRequestDto;
 import ca.bc.gov.restapi.results.postgres.enums.ActivityStatus;
+import ca.bc.gov.restapi.results.postgres.repository.ActivityCodeXrefPostgresRepository;
 import ca.bc.gov.restapi.results.postgres.repository.SilvBaseCodePostgresRepository;
 import ca.bc.gov.restapi.results.postgres.repository.SilvFundSrceCodePostgresRepository;
 import ca.bc.gov.restapi.results.postgres.repository.SilvMethodCodePostgresRepository;
 import ca.bc.gov.restapi.results.postgres.repository.SilvObjectiveCodePostgresRepository;
 import ca.bc.gov.restapi.results.postgres.repository.SilvTechniqueCodePostgresRepository;
 import jakarta.validation.Validator;
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -18,8 +20,6 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.TreeSet;
-import java.util.stream.Collectors;
-import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.http.HttpStatus;
@@ -35,23 +35,13 @@ import org.springframework.web.server.ResponseStatusException;
 @ConditionalOnProperty(prefix = "server", name = "primary-db", havingValue = "postgres")
 public class CreateActivityValidationService {
 
-  /** Basic activity bases; any other base code is rejected. */
+  /** Activity bases accepted by the create endpoint; any other base code is rejected. */
   public static final Set<String> BASIC_BASE_CODES =
       Collections.unmodifiableSortedSet(
           new TreeSet<>(
               Set.of(
                   "AU", "BR", "CC", "CM", "EP", "FE", "HC", "HI", "JS", "LB", "PC", "PR", "RC",
-                  "RD", "ST", "SX")));
-
-  public static final String SITE_PREPARATION = "SP";
-  public static final String SURVEY = "SU";
-
-  /** Bases accepted by the create endpoint: the basic ones plus those with extra fields. */
-  public static final Set<String> SUPPORTED_BASE_CODES =
-      Collections.unmodifiableSortedSet(
-          new TreeSet<>(
-              Stream.concat(BASIC_BASE_CODES.stream(), Stream.of(SITE_PREPARATION, SURVEY))
-                  .collect(Collectors.toSet())));
+                  "RD", "SP", "ST", "SU", "SX")));
 
   private static final String COMPLETION_DATE = "completionDate";
   private static final String PLANNED_AREA = "plannedArea";
@@ -63,14 +53,17 @@ public class CreateActivityValidationService {
   private final SilvMethodCodePostgresRepository methodCodeRepository;
   private final SilvObjectiveCodePostgresRepository objectiveCodeRepository;
   private final SilvFundSrceCodePostgresRepository fundSrceCodeRepository;
+  private final ActivityCodeXrefPostgresRepository xrefRepository;
 
   /**
    * Validates the request.
    *
    * @param dto the request
+   * @param openingGrossArea gross area of the opening in hectares; areas are not checked against
+   *     it when null
    * @throws ResponseStatusException with status 400 listing every violation
    */
-  public void validate(CreateActivityRequestDto dto) {
+  public void validate(CreateActivityRequestDto dto, BigDecimal openingGrossArea) {
     List<String> errors = new ArrayList<>();
     if (dto == null) {
       throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "data: must not be null");
@@ -83,7 +76,10 @@ public class CreateActivityValidationService {
     validateStatusFields(dto, errors);
     validateBase(dto, errors);
     validateCodes(dto, errors);
+    validateCodeCombinations(dto, errors);
     validatePlannedDate(dto, errors);
+    validateAreaWithinGrossArea(dto.plannedArea(), PLANNED_AREA, openingGrossArea, errors);
+    validateAreaWithinGrossArea(dto.treatedArea(), TREATED_AREA, openingGrossArea, errors);
 
     if (!errors.isEmpty()) {
       throw badRequest(errors);
@@ -105,7 +101,20 @@ public class CreateActivityValidationService {
       rejectValue(dto.completionDate() != null, COMPLETION_DATE, errors);
       rejectValue(dto.treatedArea() != null, TREATED_AREA, errors);
       rejectValue(dto.actualCost() != null, "actualCost", errors);
-      rejectValue(dto.surveyActualNumPlots() != null, "surveyActualNumPlots", errors);
+    }
+  }
+
+  private void validateAreaWithinGrossArea(
+      BigDecimal area, String field, BigDecimal openingGrossArea, List<String> errors) {
+    if (area == null || openingGrossArea == null || hasError(errors, field)) {
+      return;
+    }
+    if (area.compareTo(openingGrossArea) > 0) {
+      errors.add(
+          field
+              + ": must not exceed the opening gross area of "
+              + openingGrossArea.stripTrailingZeros().toPlainString()
+              + " ha");
     }
   }
 
@@ -125,29 +134,11 @@ public class CreateActivityValidationService {
     if (dto.baseCode() == null || hasError(errors, "baseCode")) {
       return;
     }
-    if (!SUPPORTED_BASE_CODES.contains(dto.baseCode())) {
-      errors.add("baseCode: must be one of " + SUPPORTED_BASE_CODES);
+    if (!BASIC_BASE_CODES.contains(dto.baseCode())) {
+      errors.add("baseCode: must be one of " + BASIC_BASE_CODES);
       return;
     }
-    rejectBaseSpecific(dto, errors);
     checkInEffect("baseCode", List.of(dto.baseCode()), baseCodeRepository, errors);
-  }
-
-  private void rejectBaseSpecific(CreateActivityRequestDto dto, List<String> errors) {
-    if (!SITE_PREPARATION.equals(dto.baseCode()) && dto.targetPreparedSpots() != null) {
-      errors.add("targetPreparedSpots: only allowed when the base is SP");
-    }
-    if (!SURVEY.equals(dto.baseCode())) {
-      if (dto.surveyPlannedNumPlots() != null) {
-        errors.add("surveyPlannedNumPlots: only allowed when the base is SU");
-      }
-      if (dto.surveyActualNumPlots() != null) {
-        errors.add("surveyActualNumPlots: only allowed when the base is SU");
-      }
-      if (dto.surveyMinPlotsPerStratum() != null) {
-        errors.add("surveyMinPlotsPerStratum: only allowed when the base is SU");
-      }
-    }
   }
 
   private void validateCodes(CreateActivityRequestDto dto, List<String> errors) {
@@ -159,6 +150,71 @@ public class CreateActivityValidationService {
     }
     checkList("objectiveCodes", dto.objectiveCodes(), objectiveCodeRepository, errors);
     checkList("fundingSourceCodes", dto.fundingSourceCodes(), fundSrceCodeRepository, errors);
+  }
+
+  // The technique, method, objectives and funding sources each depend on the base (RESULTS rules)
+  private void validateCodeCombinations(CreateActivityRequestDto dto, List<String> errors) {
+    if (dto.baseCode() == null || hasError(errors, "baseCode")) {
+      return;
+    }
+    validateTechniqueAndMethod(dto, errors);
+    validateAllowedForBase(
+        "objectiveCodes",
+        dto.baseCode(),
+        dto.objectiveCodes(),
+        xrefRepository.findObjectivesForBase(dto.baseCode(), nullToEmpty(dto.objectiveCodes())),
+        errors);
+    validateAllowedForBase(
+        "fundingSourceCodes",
+        dto.baseCode(),
+        dto.fundingSourceCodes(),
+        xrefRepository.findFundingSourcesForBase(
+            dto.baseCode(), nullToEmpty(dto.fundingSourceCodes())),
+        errors);
+  }
+
+  private void validateTechniqueAndMethod(CreateActivityRequestDto dto, List<String> errors) {
+    if (hasError(errors, "techniqueCode") || hasError(errors, "methodCode")) {
+      return;
+    }
+    String base = dto.baseCode();
+    String technique = dto.techniqueCode();
+    String method = dto.methodCode();
+    if (xrefRepository.existsBaseTechniqueMethod(base, technique, method)) {
+      return;
+    }
+    if (technique != null && !xrefRepository.existsBaseTechnique(base, technique)) {
+      errors.add("techniqueCode: '" + technique + "' is not valid for base " + base);
+    } else if (method == null) {
+      errors.add("methodCode: must not be null for base " + base + " and technique " + technique);
+    } else {
+      errors.add(
+          "methodCode: '"
+              + method
+              + "' is not valid for base "
+              + base
+              + (technique == null ? " without a technique" : " and technique " + technique));
+    }
+  }
+
+  private void validateAllowedForBase(
+      String field,
+      String base,
+      List<String> requested,
+      Set<String> allowed,
+      List<String> errors) {
+    if (requested == null || hasError(errors, field)) {
+      return;
+    }
+    for (String code : requested) {
+      if (!allowed.contains(code)) {
+        errors.add(field + ": '" + code + "' is not valid for base " + base);
+      }
+    }
+  }
+
+  private List<String> nullToEmpty(List<String> codes) {
+    return codes == null ? List.of() : codes;
   }
 
   private void checkList(

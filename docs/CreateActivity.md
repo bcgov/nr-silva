@@ -8,10 +8,9 @@ This document describes:
 
 - The common activity creation flow
 - Planned and Completed activity requirements
-- Basic activity bases and the activity bases with extra fields (Site preparation, Survey)
+- Basic activity bases
 - Non-basic activity bases (Planting)
 - Form validation and submission behaviour
-- Site preparation and Survey requirements
 - Planting-specific requirements
 - API contract for the create activity endpoint
 
@@ -19,35 +18,35 @@ This document describes:
 
 ## 2. Activity Types
 
-### 2.1 Activity Status
+### 2.1 Activity Setup
 
-The user must first select an activity status.
+Selecting "Add activity" on the Opening Activities tab opens the Add activity modal. The user defines the activity there before entering the step-by-step form:
 
-An activity can be:
+| Field | Requirement | Input | Business rules |
+|---|---|---|---|
+| Activity status | Required | Selectable tiles | Planned (default) or Completed |
+| Base | Required | Dropdown | Basic bases only (see 2.3) |
+| Technique | Conditional | Combo box | Filtered by base; required when no valid combination without one exists (see 4.3) |
+| Method | Conditional | Combo box | Filtered by base and technique (see 4.3) |
+| Objectives | Optional | Multi-select | Up to five, filtered by base (see 4.3) |
 
-- Planned
-- Completed
+Changing the base clears technique, method and objectives. Selecting "Start activity" opens the form with the definition stored in the URL query (`status`, `base`, `technique`, `method`, repeated `objectives`). If the query is missing or invalid, the form page shows the Add activity modal again.
 
-There is no default status. The user must make a selection before continuing.
+### 2.2 Step-by-step Form
 
-### 2.2 Activity Base
+The definition is shown in an "Activity definition" card above a three-step progress indicator:
 
-After the user selects an activity status, the Activity Base field appears.
+1. General information: funding, schedule and area, licensee details
+2. Activity specifications: optional activity map upload
+3. Review: summary of all entries with "Edit" buttons per section, plus an optional comment
 
-The user must select exactly one activity base from a dropdown.
-
-After an activity base is selected, the applicable form sections appear.
+The user cannot move to the next step while the current step has missing or invalid fields. Silva highlights the invalid fields and shows a "Required information is missing" notification. "Back" returns to the previous step without validation.
 
 ### 2.3 Basic and Non-basic Activity Bases
 
 Basic activity bases do not require an additional base-specific information section.
 
-Basic activity bases: AU, BR, CC, CM, EP, FE, HC, HI, JS, LB, PC, PR, RC, RD, ST, SX.
-
-Activity bases with extra fields:
-
-- Site preparation (SP) — adds one optional field to the Activity Information section (see section 8)
-- Survey (SU) — adds two optional fields to the Activity Information section (see section 9)
+Basic activity bases: AU, BR, CC, CM, EP, FE, HC, HI, JS, LB, PC, PR, RC, RD, SP, ST, SU, SX.
 
 The following are non-basic activity bases:
 
@@ -55,32 +54,22 @@ The following are non-basic activity bases:
 - Direct seeding
 - Native species planting — a new activity base code introduced in Silva
 
-Non-basic activity bases require an additional information section after the Activity Information section.
+Survey (SU) and Site preparation (SP) are basic activities and record no extra data.
+
+Non-basic activity bases (Planting `PL`, Direct seeding `DS`) require an additional information section and are not yet offered in the Add activity modal. Disturbance (`DN`) is never offered.
 
 This draft includes the additional requirements for Planting. Requirements for the other non-basic activity bases will be added later.
 
-The create activity endpoint currently accepts the basic bases, SP and SU. Any other base code is rejected.
+The create activity endpoint currently accepts the basic bases only. Any other base code is rejected.
 
 ---
 
-## 3. Changing the Activity Status
+## 3. Changing the Activity Definition
 
-The user can switch between Planned and Completed.
+On the Review step, "Edit activity details" reopens the Add activity modal prefilled with the current definition.
 
-### Empty Form
-
-If the form is empty, the user can switch the status normally.
-
-### Form Contains Information
-
-If the form has been partially or fully completed, switching the status displays a confirmation modal.
-
-This applies when switching:
-
-- From Planned to Completed
-- From Completed to Planned
-
-The modal warns the user that the information currently entered in the form will be cleared.
+- Changing only technique, method or objectives keeps the information entered in the steps.
+- Changing the status or base when the steps contain information displays a confirmation modal warning that the entered information will be cleared. On confirmation, the form is reset and returns to step 1.
 
 ---
 
@@ -90,17 +79,16 @@ When the user selects Planned, the following sections appear after an activity b
 
 - Activity Information
 - Spatial Information, when applicable
-- Base-specific fields for Site preparation and Survey, shown inside Activity Information
 - A base-specific section when a non-basic activity base is selected
 
 ### 4.1 Planned Activity Information
 
 | Field | Requirement | Input | Business rules |
 |---|---|---|---|
-| Technique | Optional | Single-select | The user can select up to one technique. Only options currently in effect can be selected. |
-| Method | Optional | Single-select | The user can select up to one method. Only options currently in effect can be selected. |
-| Objectives | Optional | Multi-select | The user can select up to five objectives. Only options currently in effect can be selected. |
-| Funding sources | Required | Multi-select | The user can select up to five funding sources. Only options currently in effect can be selected. |
+| Technique | Optional | Single-select | The user can select up to one technique. Only options currently in effect can be selected, and only techniques that can be used with the selected activity base (see 4.3). |
+| Method | Optional | Single-select | The user can select up to one method. Only options currently in effect can be selected, and only methods that can be used with the selected activity base and technique (see 4.3). |
+| Objectives | Optional | Multi-select | The user can select up to five objectives. Only options currently in effect can be selected, and only objectives that can be used with the selected activity base (see 4.3). |
+| Funding sources | Required | Multi-select | The user can select up to five funding sources. Only options currently in effect can be selected, and only funding sources that can be used with the selected activity base (see 4.3). |
 | Project number | Optional | Text | This replaces the term “Intra-agency Number” used in RESULTS. |
 | Planned date | Required | Date | The date must be later than the current date. |
 | Planned area | Required | Number, in hectares | The area cannot exceed the gross area of the Opening under which the activity is being created. |
@@ -113,6 +101,16 @@ When the user selects Planned, the following sections appear after an activity b
 Silva allows users to select multiple funding sources for one activity.
 
 This differs from RESULTS, where users can select only one funding source.
+
+### 4.3 Options Depending on the Activity Base
+
+The same rules apply to Planned and Completed activities, as in RESULTS (Results 317, `RESULTS_ATU.validate`).
+
+- Technique and Method: the activity base, technique and method must be a combination defined in `silva.silv_activity_xref`. Choosing a base filters the techniques, and choosing a technique filters the methods. An empty technique or method is only valid when the table defines the combination without one.
+- Objectives: each objective must be defined for the base in `silva.silv_base_objective_xref`.
+- Funding sources: each funding source must be defined for the base in `silva.silv_base_funding_xref`.
+
+The three tables mirror the RESULTS tables `SILV_ACTIVITY_XREF`, `SILV_BASE_OBJECTIVE_XREF` and `SILV_BASE_FUNDING_XREF`. The migrations `V4.0.13` and `V4.0.14` create them and their foreign keys to the code tables. Their data is loaded separately, like the other reference tables; the integration tests load it from `V999.0.4__test_data_activity_xref.sql`.
 
 ---
 
@@ -137,6 +135,8 @@ If the treated area exceeds the Opening’s gross area:
 - The field is invalid.
 - An input-level error message is displayed.
 - The error message includes the actual gross area of the Opening.
+
+The same applies to the planned area. Both checks are also enforced by the backend. The gross area is the Opening’s own value, falling back to its prime cut block’s value; when neither is recorded, the areas are not checked against it.
 
 ---
 
@@ -181,12 +181,12 @@ A file that fails validation causes the spatial input to remain invalid until th
 
 ## 7. Basic Activity Form Actions
 
-For a basic activity base, the common Activity Information and applicable Spatial Information sections make up the complete form.
+For a basic activity base, the three steps make up the complete form.
 
-Two actions are displayed at the bottom of the form:
+The actions at the bottom of the form are:
 
-- Cancel
-- Create activity
+- Cancel (step 1) or Back (steps 2 and 3)
+- Next (steps 1 and 2) or Add activity (step 3)
 
 ### 7.1 Cancel
 
@@ -196,7 +196,7 @@ If the form has been touched, selecting Cancel displays a confirmation modal bef
 
 ### 7.2 Create Activity
 
-When the user selects Create activity, Silva validates the entire form before submitting it.
+When the user selects Add activity on the Review step, Silva validates the step before submitting the activity.
 
 #### Validation Fails
 
@@ -234,46 +234,7 @@ If submission succeeds:
 
 ---
 
-## 8. Site Preparation (SP)
-
-Site preparation uses the common Activity Information and Spatial Information sections, with the same Cancel and Create activity actions as a basic activity (section 7).
-
-One additional field is shown in the Activity Information section. It applies to both Planned and Completed activities.
-
-| Field | Requirement | Input | Business rules |
-|---|---|---|---|
-| Target prepared spot | Optional | Whole number | Maximum 4 digits (0 to 9999). In RESULTS this is the number of target prepared spots per hectare, stored as an integer. |
-
-### 8.1 RESULTS Behaviour
-
-- RESULTS screen: Results 317 (Maintain Activity Results), SP section.
-- Saved by `RESULTS_317_MNT_ACT_RSLTS.SAVE` through `RESULTS_ATU`.
-- Stored in `ACTIVITY_TREATMENT_UNIT.TARGET_PREPARED_SPOTS` (`NUMBER(4)`), for both planned and completed activities.
-
----
-
-## 9. Survey (SU)
-
-Survey uses the common Activity Information and Spatial Information sections, with the same Cancel and Create activity actions as a basic activity (section 7).
-
-Three additional fields are shown in the Activity Information section.
-
-| Field | Requirement | Input | Business rules |
-|---|---|---|---|
-| Planned number of plots | Optional | Whole number | Maximum 4 digits (0 to 9999). Planned and Completed. |
-| Actual number of plots | Optional | Whole number | Maximum 4 digits (0 to 9999). Completed only; rejected when Planned. |
-| Min plots per stratum | Optional | Whole number | Maximum 10 digits (0 to 9999999999). Planned and Completed. |
-
-### 9.1 RESULTS Behaviour
-
-- RESULTS screen: Results 317 (Maintain Activity Results), SU section.
-- Saved by `RESULTS_317_MNT_ACT_RSLTS.SAVE` through `RESULTS_ATU`.
-- Planned number of plots is stored in `ACTIVITY_TREATMENT_UNIT.SURVEY_PLANNED_NUM_PLOTS` and actual number of plots in `SURVEY_ACTUAL_NUM_PLOTS`. Actual is only accepted for a Completed activity.
-- Min plots per stratum is stored in `ACTIVITY_TREATMENT_UNIT.SURVEY_MIN_PLOTS_PER_STRATUM` for both statuses.
-
----
-
-## 10. Non-basic Activity Bases
+## 8. Non-basic Activity Bases
 
 A non-basic activity includes:
 
@@ -285,13 +246,13 @@ The following sections currently document the Planting activity base. They are n
 
 ---
 
-## 11. Planting Activity
+## 9. Planting Activity
 
 When the selected activity base is Planting, Silva displays a Planting Specifications section below the Activity Information section.
 
 The Planting Specifications section contains one or more Planting Units.
 
-### 11.1 Planting Unit
+### 9.1 Planting Unit
 
 Each Planting Unit contains the following information.
 
@@ -303,13 +264,13 @@ Each Planting Unit contains the following information.
 | Planting Stocks | Required | Repeatable section | Each Planting Unit must contain at least one Planting Stock. |
 | Upload planting unit spatial file | Optional | Spatial file upload | Records the spatial area associated with the individual Planting Unit. |
 
-### 11.2 Planting Unit Spatial Rules
+### 9.2 Planting Unit Spatial Rules
 
 Polygons belonging to different Planting Units under the same activity cannot overlap.
 
 If an uploaded polygon overlaps a polygon belonging to another Planting Unit in the activity, the spatial input is invalid.
 
-### 11.3 Adding and Removing Planting Units
+### 9.3 Adding and Removing Planting Units
 
 When the Planting form is initialized:
 
@@ -327,11 +288,11 @@ When the activity contains more than one Planting Unit:
 
 ---
 
-## 12. Planting Stock
+## 10. Planting Stock
 
 Each Planting Unit must contain one or more Planting Stocks.
 
-### 12.1 Planting Stock Information
+### 10.1 Planting Stock Information
 
 | Field | Requirement | Input | Business rules |
 |---|---|---|---|
@@ -341,7 +302,7 @@ Each Planting Unit must contain one or more Planting Stocks.
 | Number planted | Required | Number | Included in the Total planted calculation for the Planting Unit. |
 | Number beyond transfer limit | Optional | Number | Records the number planted beyond the applicable transfer limit. |
 
-### 12.2 Seedlot Validation
+### 10.2 Seedlot Validation
 
 The entered seedlot number must:
 
@@ -350,13 +311,13 @@ The entered seedlot number must:
 
 After the seedlot has been validated, Silva displays the species associated with it.
 
-### 12.3 Total Planted
+### 10.3 Total Planted
 
 Total planted is calculated separately for each Planting Unit.
 
 It is the sum of Number planted across all Planting Stocks in that Planting Unit.
 
-### 12.4 Adding and Removing Planting Stocks
+### 10.4 Adding and Removing Planting Stocks
 
 When a Planting Unit is initialized:
 
@@ -374,7 +335,7 @@ When a Planting Unit contains more than one Planting Stock:
 
 ---
 
-## 13. Saving Planting Spatial Information
+## 11. Saving Planting Spatial Information
 
 Planting does not use the activity-level spatial file upload.
 
@@ -390,7 +351,7 @@ When a Planting Stock is saved, don't set CBST flag.
 
 ---
 
-## 14. API Contract
+## 12. API Contract
 
 `POST /api/openings/{openingId}/activities` (multipart/form-data, PostgreSQL mode only).
 
@@ -404,50 +365,36 @@ Request body fields:
 | Field | Applies to | Notes |
 |---|---|---|
 | `status` | All | `PLANNED` or `COMPLETED`, required |
-| `baseCode` | All | Required; a basic base, `SP` or `SU` |
-| `techniqueCode`, `methodCode` | All | Optional; must be in effect |
-| `objectiveCodes` | All | Optional, up to 5; must be in effect |
-| `fundingSourceCodes` | All | Required, 1 to 5; must be in effect |
+| `baseCode` | All | Required; a basic base |
+| `techniqueCode`, `methodCode` | All | Optional; must be in effect and form a valid combination with the base (4.3) |
+| `objectiveCodes` | All | Optional, up to 5; must be in effect and valid for the base (4.3) |
+| `fundingSourceCodes` | All | Required, 1 to 5; must be in effect and valid for the base (4.3) |
 | `projectNumber`, `licenseeActivityId`, `comment` | All | Optional |
 | `plannedDate`, `plannedArea` | Planned required; Completed optional | Planned date must be later than today; planned area greater than 0 |
 | `plannedCost` | All | Optional, whole dollars |
 | `completionDate`, `treatedArea` | Completed required; not allowed when Planned | Treated area greater than 0 |
 | `actualCost` | Completed only | Optional, whole dollars |
-| `targetPreparedSpots` | `SP` only | Optional, 0 to 9999 |
-| `surveyPlannedNumPlots` | `SU` only | Optional, 0 to 9999; accepted for Planned and Completed |
-| `surveyActualNumPlots` | `SU` and Completed only | Optional, 0 to 9999; not allowed when Planned |
-| `surveyMinPlotsPerStratum` | `SU` only | Optional, 0 to 9999999999 |
 
-Responses: `201` created, `400` validation errors (each listed as `field: message`), `403` no access to the opening's clients, `404` opening not found, `422` file rejected by the virus scanner.
+Responses: `201` created, `400` validation errors (each listed as `field: message`), `403` no allowed role for the opening's client (R, else O, else A holder of the primary tenure; see [OpeningClient.md](OpeningClient.md)), `404` opening not found, `422` file rejected by the virus scanner.
 
-Validation errors for the base-specific fields:
+### 12.1 Activity Options
 
-- `targetPreparedSpots: only allowed when the base is SP`
-- `surveyPlannedNumPlots: only allowed when the base is SU`
-- `surveyActualNumPlots: only allowed when the base is SU`
-- `surveyActualNumPlots: only allowed when the status is COMPLETED`
-- `surveyMinPlotsPerStratum: only allowed when the base is SU`
+`GET /api/codes/silv-base/{baseCode}/activity-options` (PostgreSQL mode only) returns the options valid for a base, as defined by the xref tables in 4.3:
 
-### 14.1 Storage
-
-All values are saved on `silva.activity_treatment_unit`.
-
-| Request field | Column | Condition |
-|---|---|---|
-| `targetPreparedSpots` | `target_prepared_spots` | SP |
-| `surveyPlannedNumPlots` | `survey_planned_num_plots` | SU, any status |
-| `surveyActualNumPlots` | `survey_actual_num_plots` | SU, status Completed |
-| `surveyMinPlotsPerStratum` | `survey_min_plots_per_stratum` | SU |
+| Field | Description |
+|---|---|
+| `techniqueMethods` | Valid `{technique, method}` combinations; either side may be `null` |
+| `objectives` | Objectives in effect for the base |
+| `fundingSources` | Funding sources in effect for the base |
 
 ---
 
-## 15. Information Still to Be Defined
+## 13. Information Still to Be Defined
 
 The following items require further clarification or additional requirements:
 
 - The remaining Planting Stock fields currently marked as TBD
 - The requirements for Direct seeding
-- Whether Target prepared spot should be labelled "per ha" as in RESULTS, since the stored value is a whole number of spots and not an area
 - The requirements for Native species planting
 - Whether “Native Plants” and “Native species planting” refer to the same activity base
 - Whether Planting specifications apply identically to Planned and Completed activities

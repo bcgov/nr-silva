@@ -2,13 +2,14 @@ package ca.bc.gov.restapi.results.postgres.endpoint;
 
 import ca.bc.gov.restapi.results.common.clamav.VirusScanService;
 import ca.bc.gov.restapi.results.postgres.SilvaPostgresConstants;
+import ca.bc.gov.restapi.results.postgres.dto.ActivityBaseOptionsDto;
 import ca.bc.gov.restapi.results.postgres.dto.ActivitySpatialUploadResponseDto;
 import ca.bc.gov.restapi.results.postgres.dto.CreateActivityRequestDto;
 import ca.bc.gov.restapi.results.postgres.dto.CreateActivityResponseDto;
+import ca.bc.gov.restapi.results.postgres.service.ActivityBaseOptionsService;
 import ca.bc.gov.restapi.results.postgres.service.ActivitySpatialUploadService;
 import ca.bc.gov.restapi.results.postgres.service.CreateActivityService;
 import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -21,6 +22,7 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ProblemDetail;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -32,7 +34,7 @@ import org.springframework.web.server.ResponseStatusException;
 
 /**
  * Activity endpoints available in PostgreSQL mode. Paths are set on each method because activities
- * are created under an opening while the spatial upload does not depend on one.
+ * are created under an opening while the spatial upload and code options do not depend on one.
  */
 @RestController
 @RequestMapping(produces = MediaType.APPLICATION_JSON_VALUE)
@@ -44,6 +46,7 @@ public class ActivityEndpoint {
   private final VirusScanService virusScanService;
   private final CreateActivityService createActivityService;
   private final ObjectMapper objectMapper;
+  private final ActivityBaseOptionsService activityBaseOptionsService;
 
   /** Creates a basic activity under an opening, with an optional spatial file. */
   @PostMapping(
@@ -68,7 +71,7 @@ public class ActivityEndpoint {
   @ApiResponse(
       responseCode = "403",
       description =
-          "The user has no role for the licensee or obligation holder clients of the opening",
+          "The user has no allowed role for the primary licensee client of the opening",
       content = @Content(schema = @Schema(implementation = ProblemDetail.class)))
   @ApiResponse(
       responseCode = "404",
@@ -93,12 +96,7 @@ public class ActivityEndpoint {
           MultipartFile file) {
     CreateActivityRequestDto dto;
     try {
-      // Fractional numbers must be rejected, not truncated, for the whole-number fields
-      dto =
-          objectMapper
-              .readerFor(CreateActivityRequestDto.class)
-              .without(DeserializationFeature.ACCEPT_FLOAT_AS_INT)
-              .readValue(rawData);
+      dto = objectMapper.readValue(rawData, CreateActivityRequestDto.class);
     } catch (JsonProcessingException e) {
       throw new ResponseStatusException(
           HttpStatus.BAD_REQUEST, "Invalid JSON in 'data': " + e.getOriginalMessage());
@@ -151,6 +149,20 @@ public class ActivityEndpoint {
           MultipartFile file) {
     byte[] fileBytes = readAndScanFile(file);
     return activitySpatialUploadService.process(openingId, file.getOriginalFilename(), fileBytes);
+  }
+
+  /** Lists the codes that can be used with an activity base. */
+  @GetMapping("/api/codes/silv-base/{baseCode}/activity-options")
+  @Operation(
+      summary = "Get activity options for a base",
+      description =
+          "Lists the technique and method combinations, objectives and funding sources that can "
+              + "be used with the base. Only codes currently in effect are returned. An unknown "
+              + "base returns empty lists.")
+  public ActivityBaseOptionsDto getActivityOptions(
+      @Parameter(description = "Activity base code", example = "SP") @PathVariable
+          String baseCode) {
+    return activityBaseOptionsService.getOptions(baseCode);
   }
 
   /**

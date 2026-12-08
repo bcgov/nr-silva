@@ -102,25 +102,39 @@ class ActivitySearchChildTablesPostgresIntegrationTest
     assertThat(contains(search(List.of("AHM"), null), COMPLETED)).isFalse();
   }
 
+  private ActivitySearchResponseDto find(List<ActivitySearchResponseDto> results, Long atuId) {
+    return results.stream()
+        .filter(result -> atuId.equals(result.activityId()))
+        .findFirst()
+        .orElseThrow();
+  }
+
   @Test
-  @DisplayName("Funding filter finds activities by child table funding and shows the first one")
+  @DisplayName("Funding filter finds activities by child table funding and shows all of them")
   void search_fundingFilter_findsChildTableFunding() {
     clearLegacyFunding(COMPLETED);
     addFunding(COMPLETED, "Y", "BCP", 1);
     addFunding(COMPLETED, "Y", "BCT", 2);
+    addFunding(COMPLETED, "N", "CBI", 1);
 
     List<ActivitySearchResponseDto> byLastFunding = search(null, List.of("BCT"));
 
     assertThat(contains(byLastFunding, COMPLETED)).isTrue();
-    assertThat(
-            byLastFunding.stream()
-                .filter(result -> COMPLETED.equals(result.activityId()))
-                .findFirst()
-                .orElseThrow()
-                .fundingSource()
-                .code())
-        .isEqualTo("BCP");
+    ActivitySearchResponseDto found = find(byLastFunding, COMPLETED);
+    assertThat(found.fundingSource().code()).isEqualTo("BCP");
+    // The planned set does not apply to a completed activity
+    assertThat(found.fundingSources()).extracting("code").containsExactly("BCP", "BCT");
     assertThat(contains(search(null, List.of("CBI")), COMPLETED)).isFalse();
+  }
+
+  @Test
+  @DisplayName("The legacy funding source is shown alone when it is set")
+  void search_legacyFunding_isShownAlone() {
+    addFunding(COMPLETED, "Y", "BCP", 1);
+
+    ActivitySearchResponseDto found = find(search(null, List.of("XXX")), COMPLETED);
+
+    assertThat(found.fundingSources()).extracting("code").containsExactly("XXX");
   }
 
   @Test

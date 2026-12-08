@@ -1,0 +1,27 @@
+@use '@bcgov-nr/nr-theme/design-tokens/variables.scss' as vars;
+
+.status-text-input {
+  // Mouse clicks shouldn't focus a locked input; keyboard focus still works for screen readers.
+  &.#{vars.$bcgov-prefix}--text-input-wrapper--readonly {
+    .#{vars.$bcgov-prefix}--text-input__field-wrapper {
+      cursor: not-allowed;
+    }
+
+    .#{vars.$bcgov-prefix}--text-input {
+      pointer-events: none;
+    }
+  }
+
+  .status-text-input-icon--readonly {
+    fill: var(--#{vars.$bcgov-prefix}-icon-primary);
+  }
+
+  .status-text-input-icon--valid {
+    fill: var(--#{vars.$bcgov-prefix}-support-success);
+  }
+
+  .status-text-input-icon--loading {
+    inline-size: auto;
+    min-block-size: auto;
+  }
+}
