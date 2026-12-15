@@ -172,6 +172,8 @@ silva:
   integrations:
     tenure:
       provider: ${SILVA_INTEGRATION_TENURE_PROVIDER:mock}
+    spar:
+      provider: ${SILVA_INTEGRATION_SPAR_PROVIDER:mock}
     external-oracle:
       enabled: ${EXTERNAL_ORACLE_ENABLED:true}
       query-timeout: ${EXTERNAL_ORACLE_QUERY_TIMEOUT:5}
