@@ -8,6 +8,8 @@ import ca.bc.gov.restapi.results.common.dto.ExternalTenureSummary;
 import ca.bc.gov.restapi.results.common.dto.ForestClientAutocompleteResultDto;
 import ca.bc.gov.restapi.results.common.dto.ForestClientDto;
 import ca.bc.gov.restapi.results.common.dto.ForestClientLocationDto;
+import ca.bc.gov.restapi.results.common.dto.SeedlotDetails;
+import ca.bc.gov.restapi.results.common.dto.SparRequestSummary;
 import ca.bc.gov.restapi.results.common.dto.StandardUnitSearchFilterDto;
 import ca.bc.gov.restapi.results.common.dto.StandardUnitSearchResponseDto;
 import ca.bc.gov.restapi.results.common.dto.StockingStandardsSearchFilterDto;
@@ -36,6 +38,7 @@ import ca.bc.gov.restapi.results.common.enums.ForestClientStatusEnum;
 import ca.bc.gov.restapi.results.common.enums.ForestClientTypeEnum;
 import ca.bc.gov.restapi.results.common.enums.OpeningCategoryEnum;
 import ca.bc.gov.restapi.results.common.enums.OpeningStatusEnum;
+import ca.bc.gov.restapi.results.common.enums.SparLotType;
 import ca.bc.gov.restapi.results.common.enums.YesNoEnum;
 import ca.bc.gov.restapi.results.common.exception.ExternalServiceErrorCode;
 import ca.bc.gov.restapi.results.common.projection.activity.OpeningActivityBaseProjection;
@@ -79,6 +82,8 @@ import ca.bc.gov.restapi.results.postgres.dto.ExtractedGeoDataDto;
 import ca.bc.gov.restapi.results.postgres.dto.MapsheetDto;
 import ca.bc.gov.restapi.results.postgres.dto.MyRecentActionsRequestsDto;
 import ca.bc.gov.restapi.results.postgres.dto.OpeningsPerYearDto;
+import ca.bc.gov.restapi.results.postgres.dto.SparLotDto;
+import ca.bc.gov.restapi.results.postgres.dto.SparRequestDto;
 import ca.bc.gov.restapi.results.postgres.dto.SpeciesDuplicateConflictDto;
 import ca.bc.gov.restapi.results.postgres.dto.StockingLayerDto;
 import ca.bc.gov.restapi.results.postgres.dto.StockingSpeciesDto;
@@ -241,6 +246,11 @@ import org.springframework.http.converter.json.Jackson2ObjectMapperBuilder;
   ExternalCutBlockDetails.class,
   ExternalTenureSummary.class,
   ExternalServiceErrorCode.class,
+  SeedlotDetails.class,
+  SparRequestSummary.class,
+  SparLotType.class,
+  SparLotDto.class,
+  SparRequestDto.class,
   TenureUpdateItemDto.class,
   TenureUpdateValidationResponseDto.class,
   TenureRemovalValidationResultDto.class,
