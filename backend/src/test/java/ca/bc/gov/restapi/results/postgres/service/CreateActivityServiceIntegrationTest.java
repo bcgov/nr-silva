@@ -80,6 +80,7 @@ class CreateActivityServiceIntegrationTest extends AbstractTestContainerIntegrat
         new BigDecimal("1500"),
         null,
         null,
+        null,
         null);
   }
 
@@ -99,7 +100,8 @@ class CreateActivityServiceIntegrationTest extends AbstractTestContainerIntegrat
         null,
         LocalDate.now().minusDays(5),
         new BigDecimal("28.5"),
-        new BigDecimal("1200"));
+        new BigDecimal("1200"),
+        null);
   }
 
   private Map<String, Object> activityRow(Long activityId) {
@@ -297,6 +299,7 @@ class CreateActivityServiceIntegrationTest extends AbstractTestContainerIntegrat
             null,
             LocalDate.now().plusDays(3),
             new BigDecimal("5.0"),
+            null,
             null);
 
     Map<String, Object> row = activityRow(service.createActivity(OPENING_ID, request).activityId());
@@ -534,6 +537,7 @@ class CreateActivityServiceIntegrationTest extends AbstractTestContainerIntegrat
             null,
             LocalDate.now().plusDays(30),
             new BigDecimal("79.5"),
+            null,
             null,
             null,
             null,

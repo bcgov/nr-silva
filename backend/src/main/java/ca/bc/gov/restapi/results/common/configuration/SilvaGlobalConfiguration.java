@@ -74,6 +74,8 @@ import ca.bc.gov.restapi.results.postgres.dto.CreateActivityRequestDto;
 import ca.bc.gov.restapi.results.postgres.dto.CreateActivityResponseDto;
 import ca.bc.gov.restapi.results.postgres.dto.CreateOpeningRequestDto;
 import ca.bc.gov.restapi.results.postgres.dto.CreateOpeningResponseDto;
+import ca.bc.gov.restapi.results.postgres.dto.CreatePlantingStockDto;
+import ca.bc.gov.restapi.results.postgres.dto.CreatePlantingUnitDto;
 import ca.bc.gov.restapi.results.postgres.dto.CreateStockingStandardRequestDto;
 import ca.bc.gov.restapi.results.postgres.dto.CreateStockingStandardResponseDto;
 import ca.bc.gov.restapi.results.postgres.dto.DashboardFiltersDto;
@@ -104,6 +106,7 @@ import ca.bc.gov.restapi.results.postgres.entity.UserOpeningEntityId;
 import ca.bc.gov.restapi.results.postgres.entity.UserRecentOpeningEntity;
 import ca.bc.gov.restapi.results.postgres.enums.ActivityStatus;
 import ca.bc.gov.restapi.results.postgres.enums.BecValidationErrorCode;
+import ca.bc.gov.restapi.results.postgres.enums.PlantingStockIdentificationMethod;
 import ca.bc.gov.restapi.results.postgres.enums.SpeciesValidationErrorCode;
 import ca.bc.gov.restapi.results.postgres.enums.StockingLayerType;
 import ca.bc.gov.restapi.results.postgres.enums.StockingSpeciesType;
@@ -231,6 +234,9 @@ import org.springframework.http.converter.json.Jackson2ObjectMapperBuilder;
   StockingStandardsCommentSearchResponseDto.class,
   CreateActivityRequestDto.class,
   CreateActivityResponseDto.class,
+  CreatePlantingUnitDto.class,
+  CreatePlantingStockDto.class,
+  PlantingStockIdentificationMethod.class,
   ActivitySpatialUploadResponseDto.class,
   ActivityStatus.class,
   CreateOpeningRequestDto.class,

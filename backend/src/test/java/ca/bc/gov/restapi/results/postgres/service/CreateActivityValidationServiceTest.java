@@ -9,6 +9,7 @@ import static org.mockito.Mockito.when;
 import ca.bc.gov.restapi.results.common.entity.GenericCodeEntity;
 import ca.bc.gov.restapi.results.common.util.DateUtil;
 import ca.bc.gov.restapi.results.postgres.dto.CreateActivityRequestDto;
+import ca.bc.gov.restapi.results.postgres.dto.CreatePlantingUnitDto;
 import ca.bc.gov.restapi.results.postgres.entity.code.SilvBaseCodePostgresEntity;
 import ca.bc.gov.restapi.results.postgres.entity.code.SilvFundSrceCodePostgresEntity;
 import ca.bc.gov.restapi.results.postgres.entity.code.SilvMethodCodePostgresEntity;
@@ -67,6 +68,7 @@ class CreateActivityValidationServiceTest {
     LocalDate completionDate = null;
     BigDecimal treatedArea = null;
     BigDecimal actualCost = null;
+    List<CreatePlantingUnitDto> plantingUnits = null;
     BigDecimal openingGrossArea = null;
 
     CreateActivityRequestDto build() {
@@ -85,7 +87,8 @@ class CreateActivityValidationServiceTest {
           plannedCost,
           completionDate,
           treatedArea,
-          actualCost);
+          actualCost,
+          plantingUnits);
     }
   }
 
