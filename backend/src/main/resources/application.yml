@@ -13,7 +13,8 @@ spring:
   servlet:
     multipart:
       max-file-size: 25MB
-      max-request-size: 25MB
+      # Several 25MB spatial files can be sent together (activity planting unit maps)
+      max-request-size: 100MB
   mvc:
     problemdetails:
       enabled: true

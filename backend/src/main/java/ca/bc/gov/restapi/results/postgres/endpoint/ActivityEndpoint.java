@@ -9,14 +9,17 @@ import ca.bc.gov.restapi.results.postgres.dto.CreateActivityResponseDto;
 import ca.bc.gov.restapi.results.postgres.service.ActivityBaseOptionsService;
 import ca.bc.gov.restapi.results.postgres.service.ActivitySpatialUploadService;
 import ca.bc.gov.restapi.results.postgres.service.CreateActivityService;
+import ca.bc.gov.restapi.results.postgres.service.CreateActivityService.SpatialUpload;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.media.ArraySchema;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import java.io.IOException;
+import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.http.HttpStatus;
@@ -48,7 +51,10 @@ public class ActivityEndpoint {
   private final ObjectMapper objectMapper;
   private final ActivityBaseOptionsService activityBaseOptionsService;
 
-  /** Creates a basic activity under an opening, with an optional spatial file. */
+  /**
+   * Creates an activity under an opening, with an optional spatial file, or the maps of its
+   * planting units for a Planting activity.
+   */
   @PostMapping(
       value = "/api/openings/{openingId}/activities",
       consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
@@ -56,17 +62,20 @@ public class ActivityEndpoint {
   @Operation(
       summary = "Create an activity",
       description =
-          "Creates a planned or completed activity with a basic base code under an opening. "
-              + "Checks run in this order: the opening exists (404), the user has access to it "
-              + "(403), the optional spatial file is read and scanned for viruses (400/422), and "
-              + "then the request and the file are validated (400). Nothing is saved when the "
-              + "request or the file is invalid.")
+          "Creates a planned or completed activity under an opening, with a basic base code or "
+              + "the Planting base (PL) and its planting units. Checks run in this order: the "
+              + "opening exists (404), the user has access to it (403), the optional spatial "
+              + "files are read and scanned for viruses (400/422), and then the request and the "
+              + "files are validated (400), including the lots of planting stock in SPAR (503 "
+              + "when SPAR is unavailable). Nothing is saved when the request or a file is "
+              + "invalid.")
   @ApiResponse(responseCode = "201", description = "Activity created")
   @ApiResponse(
       responseCode = "400",
       description =
-          "Invalid request or spatial file, or the activity geometry is not within the opening "
-              + "geometry; every violation is listed as 'field: message'",
+          "Invalid request or spatial file, an activity or planting unit geometry is not "
+              + "within the opening geometry, planting unit maps overlap, or a lot of planting "
+              + "stock is not found in SPAR; every violation is listed as 'field: message'",
       content = @Content(schema = @Schema(implementation = ProblemDetail.class)))
   @ApiResponse(
       responseCode = "403",
@@ -81,6 +90,10 @@ public class ActivityEndpoint {
       responseCode = "422",
       description = "Upload rejected by the virus scanner",
       content = @Content(schema = @Schema(implementation = ProblemDetail.class)))
+  @ApiResponse(
+      responseCode = "503",
+      description = "SPAR is unavailable to validate the lots of planting stock",
+      content = @Content(schema = @Schema(implementation = ProblemDetail.class)))
   public CreateActivityResponseDto createActivity(
       @PathVariable("openingId") @Parameter(description = "Opening the activity is created under")
           Long openingId,
@@ -91,9 +104,19 @@ public class ActivityEndpoint {
           String rawData,
       @RequestPart(value = "file", required = false)
           @Parameter(
-              description = "Optional spatial file (GeoJSON or GML), up to 25MB; an empty file is ignored",
+              description =
+                  "Optional spatial file (GeoJSON or GML), up to 25MB; an empty file is ignored."
+                      + " Not allowed for a Planting activity",
               schema = @Schema(type = "string", format = "binary"))
-          MultipartFile file) {
+          MultipartFile file,
+      @RequestPart(value = "unitFiles", required = false)
+          @Parameter(
+              description =
+                  "Optional maps of the planting units of a Planting activity (GeoJSON or GML),"
+                      + " up to 25MB each; a planting unit references its map by position with"
+                      + " fileIndex, starting at 0",
+              array = @ArraySchema(schema = @Schema(type = "string", format = "binary")))
+          List<MultipartFile> unitFiles) {
     CreateActivityRequestDto dto;
     try {
       dto = objectMapper.readValue(rawData, CreateActivityRequestDto.class);
@@ -101,13 +124,21 @@ public class ActivityEndpoint {
       throw new ResponseStatusException(
           HttpStatus.BAD_REQUEST, "Invalid JSON in 'data': " + e.getOriginalMessage());
     }
-    // Browsers send an empty file part (usually with a file name) when no file was chosen
+    List<SpatialUpload> unitUploads =
+        unitFiles == null ? List.of() : unitFiles.stream().map(this::toUpload).toList();
+    return createActivityService.createActivity(openingId, dto, toUpload(file), unitUploads);
+  }
+
+  /**
+   * Wraps an uploaded file so the service reads and scans it, after the opening and access
+   * checks. Browsers send an empty file part (usually with a file name) when no file was chosen,
+   * which is treated as no file.
+   */
+  private SpatialUpload toUpload(MultipartFile file) {
     if (file == null || file.isEmpty()) {
-      return createActivityService.createActivity(openingId, dto);
+      return null;
     }
-    // The file is read and scanned by the service, after the opening and access checks
-    return createActivityService.createActivity(
-        openingId, dto, file.getOriginalFilename(), () -> readAndScanFile(file));
+    return new SpatialUpload(file.getOriginalFilename(), () -> readAndScanFile(file));
   }
 
   /**
