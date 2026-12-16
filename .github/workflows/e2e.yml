@@ -23,9 +23,9 @@ jobs:
         id: route
         run: |
           if [ ${{ github.event_name }} == 'pull_request' ]; then
-            echo "route=$(( ${{ inputs.target }} % 50 ))" >> $GITHUB_OUTPUT
+            echo "route=$(( ${{ inputs.target }} % 50 ))" >> "$GITHUB_OUTPUT"
           else
-            echo "route=${{ inputs.target }}" >> $GITHUB_OUTPUT
+            echo "route=${{ inputs.target }}" >> "$GITHUB_OUTPUT"
           fi
 
   tests-frontend-e2e-built:
