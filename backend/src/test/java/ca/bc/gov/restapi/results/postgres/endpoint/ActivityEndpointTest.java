@@ -210,7 +210,8 @@ class ActivityEndpointTest {
 
     ArgumentCaptor<CreateActivityRequestDto> request =
         ArgumentCaptor.forClass(CreateActivityRequestDto.class);
-    verify(createActivityService).createActivity(eq(OPENING_ID), request.capture(), any(), any());
+    verify(createActivityService)
+        .createActivity(eq(OPENING_ID), request.capture(), eq("activity.geojson"), any());
     assertThat(request.getValue().status()).isEqualTo(ActivityStatus.PLANNED);
     assertThat(request.getValue().plannedDate()).isEqualTo(LocalDate.of(2999, 1, 1));
     assertThat(request.getValue().plannedArea()).isEqualByComparingTo("1.5");
