@@ -25,6 +25,7 @@ import ca.bc.gov.restapi.results.postgres.security.ProtectedOperation;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Set;
 import java.util.function.Supplier;
 import java.util.stream.IntStream;
 import lombok.RequiredArgsConstructor;
@@ -104,7 +105,7 @@ public class CreateActivityService {
         openingRepository
             .findByIdForUpdate(openingId)
             .orElseThrow(() -> new NotFoundGenericException("Opening"));
-    validationService.validate(dto, openingGrossArea(opening));
+    validationService.validate(dto, openingGrossArea(opening), fileBytes != null, Set.of());
     var geometry =
         fileBytes == null ? null : geometryService.process(openingId, fileName, fileBytes);
     String userId = loggedUserHelper.getAuditUserId();

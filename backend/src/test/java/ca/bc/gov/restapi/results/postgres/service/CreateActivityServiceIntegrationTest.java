@@ -317,7 +317,7 @@ class CreateActivityServiceIntegrationTest extends AbstractTestContainerIntegrat
         jdbcTemplate.queryForObject(
             "SELECT COUNT(*) FROM silva.activity_treatment_unit", Integer.class);
 
-    CreateActivityRequestDto invalid = planned("PL", "comment");
+    CreateActivityRequestDto invalid = planned("DS", "comment");
 
     assertThatThrownBy(() -> service.createActivity(OPENING_ID, invalid))
         .isInstanceOf(ResponseStatusException.class)
@@ -609,7 +609,7 @@ class CreateActivityServiceIntegrationTest extends AbstractTestContainerIntegrat
   @WithMockJwt(cognitoGroups = {"Submitter_00099999"})
   @DisplayName("Checks access before validating the request")
   void createActivity_forbiddenAndInvalid_forbidden() {
-    CreateActivityRequestDto request = planned("PL", "comment");
+    CreateActivityRequestDto request = planned("DS", "comment");
 
     assertThatThrownBy(() -> service.createActivity(OPENING_ID, request))
         .isInstanceOfSatisfying(
@@ -662,7 +662,7 @@ class CreateActivityServiceIntegrationTest extends AbstractTestContainerIntegrat
     AtomicInteger calls = new AtomicInteger();
     ResponseStatusException rejected =
         new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY, "Virus detected");
-    CreateActivityRequestDto request = planned("PL", "comment");
+    CreateActivityRequestDto request = planned("DS", "comment");
     Supplier<byte[]> reader = failingReader(calls, rejected);
 
     assertThatThrownBy(

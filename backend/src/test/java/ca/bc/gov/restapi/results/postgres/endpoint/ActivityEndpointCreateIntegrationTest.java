@@ -140,7 +140,7 @@ class ActivityEndpointCreateIntegrationTest extends AbstractTestContainerIntegra
     int before = activityCount();
 
     mockMvc
-        .perform(create(OPENING_ID, data("PL", "[]")).with(csrf().asHeader()))
+        .perform(create(OPENING_ID, data("DS", "[]")).with(csrf().asHeader()))
         .andExpect(status().isBadRequest())
         .andExpect(
             jsonPath("$.detail").value(containsString("fundingSourceCodes: must not be empty")))
@@ -176,7 +176,7 @@ class ActivityEndpointCreateIntegrationTest extends AbstractTestContainerIntegra
   @DisplayName("Returns forbidden before reporting problems with the request")
   void create_noRoleAndInvalidRequest_returnsForbidden() throws Exception {
     mockMvc
-        .perform(create(OPENING_ID, data("PL", "[]")).with(csrf().asHeader()))
+        .perform(create(OPENING_ID, data("DS", "[]")).with(csrf().asHeader()))
         .andExpect(status().isForbidden());
   }
 
@@ -281,7 +281,7 @@ class ActivityEndpointCreateIntegrationTest extends AbstractTestContainerIntegra
         .scanOrThrow(any(), eq("activity.geojson"));
 
     mockMvc
-        .perform(create(OPENING_ID, data("PL", "[]")).file(spatialFile()).with(csrf().asHeader()))
+        .perform(create(OPENING_ID, data("DS", "[]")).file(spatialFile()).with(csrf().asHeader()))
         .andExpect(status().isUnprocessableEntity());
   }
 

@@ -17,7 +17,7 @@ import java.util.List;
  * given by the request path.
  *
  * @param status whether the activity is planned or completed
- * @param baseCode the activity base code; only the basic bases are accepted
+ * @param baseCode the activity base code; only the basic bases and Planting (PL) are accepted
  * @param techniqueCode optional technique code
  * @param methodCode optional method code
  * @param objectiveCodes up to five objective codes

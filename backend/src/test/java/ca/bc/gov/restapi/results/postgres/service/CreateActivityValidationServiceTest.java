@@ -26,6 +26,7 @@ import jakarta.validation.Validation;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Set;
 import java.util.function.Function;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -51,6 +52,7 @@ class CreateActivityValidationServiceTest {
   @Mock private SilvObjectiveCodePostgresRepository objectiveCodeRepository;
   @Mock private SilvFundSrceCodePostgresRepository fundSrceCodeRepository;
   @Mock private ActivityCodeXrefPostgresRepository xrefRepository;
+  @Mock private PlantingLotService plantingLotService;
 
   private CreateActivityValidationService service;
 
@@ -70,6 +72,8 @@ class CreateActivityValidationServiceTest {
     BigDecimal actualCost = null;
     List<CreatePlantingUnitDto> plantingUnits = null;
     BigDecimal openingGrossArea = null;
+    boolean activityFile = false;
+    Set<Integer> unitFileIndexes = Set.of();
 
     CreateActivityRequestDto build() {
       return new CreateActivityRequestDto(
@@ -117,7 +121,8 @@ class CreateActivityValidationServiceTest {
             methodCodeRepository,
             objectiveCodeRepository,
             fundSrceCodeRepository,
-            xrefRepository);
+            xrefRepository,
+            new PlantingValidationService(plantingLotService));
 
     when(baseCodeRepository.findAllById(any()))
         .thenAnswer(
@@ -162,14 +167,26 @@ class CreateActivityValidationServiceTest {
     CreateActivityRequestDto dto = request.build();
     ResponseStatusException exception =
         org.junit.jupiter.api.Assertions.assertThrows(
-            ResponseStatusException.class, () -> service.validate(dto, request.openingGrossArea));
+            ResponseStatusException.class,
+            () ->
+                service.validate(
+                    dto,
+                    request.openingGrossArea,
+                    request.activityFile,
+                    request.unitFileIndexes));
     assertThat(exception.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
     return exception.getReason();
   }
 
   private void assertValid(Request request) {
     CreateActivityRequestDto dto = request.build();
-    assertThatCode(() -> service.validate(dto, request.openingGrossArea))
+    assertThatCode(
+            () ->
+                service.validate(
+                    dto,
+                    request.openingGrossArea,
+                    request.activityFile,
+                    request.unitFileIndexes))
         .doesNotThrowAnyException();
   }
 
@@ -361,7 +378,7 @@ class CreateActivityValidationServiceTest {
   @Test
   @DisplayName("Rejects non-basic and unknown base codes")
   void validate_nonBasicBase_rejected() {
-    for (String base : List.of("PL", "DS", "DN", "ZZ")) {
+    for (String base : List.of("DS", "DN", "ZZ")) {
       Request request = new Request();
       request.baseCode = base;
       assertThat(errorOf(request)).contains("baseCode: must be one of");
