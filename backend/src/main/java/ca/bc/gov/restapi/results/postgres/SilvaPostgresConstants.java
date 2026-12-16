@@ -42,4 +42,14 @@ public class SilvaPostgresConstants extends SilvaConstants {
    * Submission Specifications, section 6.1.3).
    */
   public static final double OPENING_CONTAINMENT_TOLERANCE_METERS = 4.0;
+
+  /**
+   * IMPORTANT business rule: tolerance in metres (EPSG:3005) applied when checking that the
+   * planting units of an activity do not overlap. Units drawn along a shared boundary are stored
+   * after independent rounding and vertex thinning ({@link #THINNING_TOLERANCE_METERS}), so their
+   * stored boundaries can cross by a few metres; units only overlap when one reaches more than this
+   * far into the other. Same value and reasoning as {@link
+   * #OPENING_CONTAINMENT_TOLERANCE_METERS}.
+   */
+  public static final double PLANTING_UNIT_OVERLAP_TOLERANCE_METERS = 4.0;
 }
