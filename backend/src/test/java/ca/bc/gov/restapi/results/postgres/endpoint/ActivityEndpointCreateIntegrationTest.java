@@ -21,6 +21,8 @@ import ca.bc.gov.restapi.results.extensions.AbstractTestContainerIntegrationTest
 import ca.bc.gov.restapi.results.extensions.WithMockJwt;
 import ca.bc.gov.restapi.results.postgres.SilvaPostgresConstants;
 import ca.bc.gov.restapi.results.postgres.service.SpatialFileService;
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.PersistenceContext;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 import org.junit.jupiter.api.BeforeEach;
@@ -58,6 +60,7 @@ class ActivityEndpointCreateIntegrationTest extends AbstractTestContainerIntegra
 
   @Autowired private MockMvc mockMvc;
   @Autowired private JdbcTemplate jdbcTemplate;
+  @PersistenceContext private EntityManager entityManager;
   @MockitoBean private VirusScanService virusScanService;
   @TestBean private SpatialFileService spatialFileService;
 
@@ -121,6 +124,45 @@ class ActivityEndpointCreateIntegrationTest extends AbstractTestContainerIntegra
             Integer.class,
             OPENING_ID);
     assertThat(geometries).isEqualTo(1);
+  }
+
+  @Test
+  @DisplayName("Creates a Planting activity with the map of its planting unit")
+  void create_plantingWithUnitFile_returnsCreated() throws Exception {
+    String data =
+        """
+        {"status":"PLANNED","baseCode":"PL","techniqueCode":"PL","methodCode":"MACH",
+         "fundingSourceCodes":["BCP"],"projectNumber":"PRJ-PL","plannedDate":"%s",
+         "plannedArea":12.5,
+         "plantingUnits":[{"plantedArea":1.0,"fileIndex":0,"stocks":[
+           {"method":"SEEDLOT","seedlotNumber":"63155","numberPlanted":500},
+           {"method":"REQUEST_ID","requestId":"2010DCR0002","numberPlanted":300}]}]}
+        """
+            .formatted(LocalDate.now().plusDays(30));
+    byte[] map = SQUARE_GEOJSON.getBytes(StandardCharsets.UTF_8);
+
+    mockMvc
+        .perform(
+            create(OPENING_ID, data)
+                .file(new MockMultipartFile("unitFiles", "unit-1.geojson", null, map))
+                .with(csrf().asHeader()))
+        .andExpect(status().isCreated())
+        .andExpect(jsonPath("$.baseCode").value("PL"));
+
+    verify(virusScanService).scanOrThrow(aryEq(map), eq("unit-1.geojson"));
+    // The test transaction is not committed, so the queued inserts are flushed explicitly
+    entityManager.flush();
+    Integer stocks =
+        jdbcTemplate.queryForObject(
+            "SELECT COUNT(*) FROM silva.planting_rslt r "
+                + "JOIN silva.planting_unit u ON u.planting_unit_id = r.planting_unit_id "
+                + "JOIN silva.activity_treatment_unit a "
+                + "ON a.activity_treatment_unit_id = u.activity_treatment_unit_id "
+                + "WHERE a.opening_id = ? AND a.fia_project_id = 'PRJ-PL' "
+                + "AND u.geometry IS NOT NULL",
+            Integer.class,
+            OPENING_ID);
+    assertThat(stocks).isEqualTo(2);
   }
 
   @Test
