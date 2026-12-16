@@ -60,7 +60,7 @@ Non-basic activity bases (Planting `PL`, Direct seeding `DS`) require an additio
 
 This draft includes the additional requirements for Planting. Requirements for the other non-basic activity bases will be added later.
 
-The create activity endpoint currently accepts the basic bases only. Any other base code is rejected.
+The create activity endpoint accepts the basic bases and Planting (`PL`). Any other base code is rejected.
 
 ---
 
@@ -242,7 +242,7 @@ A non-basic activity includes:
 - The applicable Spatial Information section
 - An additional section containing information specific to the selected activity base
 
-The following sections currently document the Planting activity base. They are not yet supported by the create activity endpoint.
+The following sections document the Planting activity base, which the create activity endpoint supports in PostgreSQL mode.
 
 ---
 
@@ -250,7 +250,9 @@ The following sections currently document the Planting activity base. They are n
 
 When the selected activity base is Planting, Silva displays a Planting Specifications section below the Activity Information section.
 
-The Planting Specifications section contains one or more Planting Units.
+The Planting Specifications section contains one or more Planting Units. Planting Units are new in Silva: RESULTS recorded planting stock directly on the activity.
+
+The same structure and rules apply to Planned and Completed Planting activities.
 
 ### 9.1 Planting Unit
 
@@ -258,17 +260,19 @@ Each Planting Unit contains the following information.
 
 | Field | Requirement | Input | Business rules |
 |---|---|---|---|
-| Name | Required | Text | The name can contain a maximum of four characters. |
-| Planted area | Required | Number, in hectares | Records the area associated with the Planting Unit. |
+| Planted area | Required | Number, in hectares | Greater than 0, with one decimal. Cannot exceed the Opening's gross area. |
 | Total planted | Display only | Calculated value | Displays the sum of Number planted across all Planting Stocks in the Planting Unit. |
-| Planting Stocks | Required | Repeatable section | Each Planting Unit must contain at least one Planting Stock. |
-| Upload planting unit spatial file | Optional | Spatial file upload | Records the spatial area associated with the individual Planting Unit. |
+| Planting Stocks | Required | Repeatable section | Each Planting Unit must contain at least one Planting Stock, unless the activity plants no trees (9.4). |
+| Activity map | Optional | Spatial file upload | Records the polygon of the Planting Unit (see 11). |
+
+Planting Units have no name. They are numbered by their position (Planting unit 1, 2, 3, ...); removing a unit renumbers the units after it.
+
+The sum of the Planting Units' planted areas is not checked against the activity's planned or treated area.
 
 ### 9.2 Planting Unit Spatial Rules
 
-Polygons belonging to different Planting Units under the same activity cannot overlap.
-
-If an uploaded polygon overlaps a polygon belonging to another Planting Unit in the activity, the spatial input is invalid.
+- The map of each Planting Unit must be within the Opening geometry, with the same rule and tolerance as the activity map (6.3).
+- The maps of different Planting Units in the same activity cannot overlap. Touching is allowed. Shared boundaries can cross by a few metres after rounding and vertex thinning, so maps only overlap when one reaches more than 4 m into the other (`PLANTING_UNIT_OVERLAP_TOLERANCE_METERS`).
 
 ### 9.3 Adding and Removing Planting Units
 
@@ -286,36 +290,56 @@ When the activity contains more than one Planting Unit:
 - The user can remove a Planting Unit.
 - The last remaining Planting Unit cannot be removed.
 
+### 9.4 Planting Activities That Plant No Trees
+
+As in RESULTS (`RESULTS_ACTIVITY_VALIDATION.IS_PLANT_STOCK_MANDATORY`), a Planting activity with the technique `CG` or `SE`, or the method `LAYOT`, `BAGS` or `VEXAR`, does not plant trees. For these activities:
+
+- Planting Units are optional, and a Planting Unit may have no Planting Stock.
+- Number planted may be 0.
+
 ---
 
 ## 10. Planting Stock
 
-Each Planting Unit must contain one or more Planting Stocks.
+Each Planting Unit must contain one or more Planting Stocks, unless the activity plants no trees (9.4).
 
 ### 10.1 Planting Stock Information
 
 | Field | Requirement | Input | Business rules |
 |---|---|---|---|
-| Additional stock information | TBD | TBD | Additional Planting Stock fields remain to be defined. |
-| Seedlot number | Required | Number | The seedlot must exist in SPAR. The seedlot number must be unique within the Planting Unit. |
-| Species | Display only | Derived value | The species is derived from the selected seedlot information. |
-| Number planted | Required | Number | Included in the Total planted calculation for the Planting Unit. |
-| Number beyond transfer limit | Optional | Number | Records the number planted beyond the applicable transfer limit. |
+| Identification method | Required | Seedlot or Request ID | How the lot of the stock is identified. |
+| Seedlot number | Required when the method is Seedlot | Text | A seedlot number or a veg lot ID. The lot must exist in SPAR. |
+| Request ID | Required when the method is Request ID | Text | A SPAR sowing request. The request gives the seedlot or veg lot. |
+| Seedlot | Display only | Derived value | When the method is Request ID, the lot of the request. |
+| Species | Display only | Derived value | The species of the lot in SPAR. |
+| Number planted | Required | Whole number | Greater than 0, or 0 or more when the activity plants no trees (9.4). Included in the Total planted calculation for the Planting Unit. |
+| Number beyond transfer limit | Optional | Whole number | The number planted beyond the seed transfer limit. Cannot exceed the Number planted. |
 
-### 10.2 Seedlot Validation
+Silva does not record the climate based seed transfer (CBST) flag, the bid price per tree, or the stock type, container and age of a request. New stock is saved with `climate_based_seed_xfer_ind = 'N'`.
 
-The entered seedlot number must:
+### 10.2 Seedlot and Request Validation
+
+The lot number and request ID follow the RESULTS formats:
+
+- A numeric lot number is a seedlot, padded with leading zeros to 5 digits (`123` is `00123`).
+- A lot number starting with `V` is a veg lot, padded with trailing zeros to 5 characters (`V12` is `V1200`).
+- A request ID is the sowing year, the org unit code, the request number and an optional item, which defaults to `A` (`2006DCR0001A`).
+
+The lot, or the lot of the request, must:
 
 - Exist in SPAR
-- Not already be used by another Planting Stock in the same Planting Unit
+- Have a species that is a Silva tree species
+- Not already be used by another Planting Stock in the same Planting Unit. A request counts as its lot, so a seedlot cannot be entered once by seedlot number and once by request ID in the same unit. The same lot can be used in different units.
 
-After the seedlot has been validated, Silva displays the species associated with it.
+The Validate buttons look the lot or request up in SPAR (12.2) and display its species. The create activity endpoint validates every stock again.
 
 ### 10.3 Total Planted
 
 Total planted is calculated separately for each Planting Unit.
 
 It is the sum of Number planted across all Planting Stocks in that Planting Unit.
+
+The activity records the total of all its Planting Units as its number planted (`activity_treatment_unit.act_planted_no`), for Planned and Completed activities.
 
 ### 10.4 Adding and Removing Planting Stocks
 
@@ -337,17 +361,21 @@ When a Planting Unit contains more than one Planting Stock:
 
 ## 11. Saving Planting Spatial Information
 
-Planting does not use the activity-level spatial file upload.
+Planting does not use the activity-level spatial file upload; the endpoint rejects it for a Planting activity.
 
-Instead, spatial information can be uploaded separately for each Planting Unit.
+Instead, a map can be uploaded separately for each Planting Unit.
 
 When the Planting activity is saved:
 
-1. Each Planting Unit’s spatial data is saved individually.
-2. Silva combines the available Planting Unit polygons into a single multipolygon.
-3. The combined multipolygon is saved as the activity-level spatial data.
+1. Each Planting Unit's map is saved with the unit (`silva.planting_unit.geometry`).
+2. Silva combines the Planting Unit polygons into a single MultiPolygon. The polygons are not dissolved, so the boundaries between units remain visible.
+3. The combined MultiPolygon is saved as the activity-level spatial data, with the total area and perimeter of the units. When no Planting Unit has a map, the activity has no spatial data.
 
-When a Planting Stock is saved, don't set CBST flag. 
+### 11.1 Storage
+
+- `silva.planting_unit` (migration `V4.0.15`) stores each unit with its position (`unit_seq_no`), planted area and optional polygon, for the planned (`results_ind = 'N'`) or actual (`'Y'`) set of the activity.
+- `silva.planting_rslt` stores each stock, linked to its unit by `planting_unit_id`. Stock recorded by RESULTS has no unit. `plant_rslt_seq_no` numbers the stocks across all units of the activity.
+- SPAR stays the system of record for seedlots and requests. The foreign key `pr_sparri_fk` to the local copy of `request_item` is dropped; lots and requests are verified through `SparProvider` instead (see the [Data Integration Matrix](architecture/data-integration-matrix.md)).
 
 ---
 
@@ -358,14 +386,17 @@ When a Planting Stock is saved, don't set CBST flag.
 | Part | Requirement | Description |
 |---|---|---|
 | `data` | Required | JSON request body (below) |
-| `file` | Optional | Spatial file, GeoJSON or GML, up to 25 MB. An empty file is ignored. |
+| `file` | Optional | Spatial file, GeoJSON or GML, up to 25 MB. An empty file is ignored. Not allowed for Planting. |
+| `unitFiles` | Optional, Planting only | Repeated part with the Planting Unit maps, GeoJSON or GML, up to 25 MB each. A unit references its map by position (`fileIndex`, starting at 0). Every uploaded map must be used by exactly one unit. |
+
+The whole request can be up to 100 MB.
 
 Request body fields:
 
 | Field | Applies to | Notes |
 |---|---|---|
 | `status` | All | `PLANNED` or `COMPLETED`, required |
-| `baseCode` | All | Required; a basic base |
+| `baseCode` | All | Required; a basic base or `PL` |
 | `techniqueCode`, `methodCode` | All | Optional; must be in effect and form a valid combination with the base (4.3) |
 | `objectiveCodes` | All | Optional, up to 5; must be in effect and valid for the base (4.3) |
 | `fundingSourceCodes` | All | Required, 1 to 5; must be in effect and valid for the base (4.3) |
@@ -374,8 +405,23 @@ Request body fields:
 | `plannedCost` | All | Optional, whole dollars |
 | `completionDate`, `treatedArea` | Completed required; not allowed when Planned | Treated area greater than 0 |
 | `actualCost` | Completed only | Optional, whole dollars |
+| `plantingUnits` | `PL` only | Planting Units in display order (9, 10) |
 
-Responses: `201` created, `400` validation errors (each listed as `field: message`), `403` no allowed role for the opening's client (R, else O, else A holder of the primary tenure; see [OpeningClient.md](OpeningClient.md)), `404` opening not found, `422` file rejected by the virus scanner.
+Planting Unit and Planting Stock fields:
+
+| Field | Notes |
+|---|---|
+| `plantingUnits[].plantedArea` | Required, greater than 0, one decimal |
+| `plantingUnits[].fileIndex` | Optional, position of the unit map in `unitFiles` |
+| `plantingUnits[].stocks[].method` | Required, `SEEDLOT` or `REQUEST_ID` |
+| `plantingUnits[].stocks[].seedlotNumber` | Required when the method is `SEEDLOT`; not allowed otherwise |
+| `plantingUnits[].stocks[].requestId` | Required when the method is `REQUEST_ID`; not allowed otherwise |
+| `plantingUnits[].stocks[].numberPlanted` | Required, whole number |
+| `plantingUnits[].stocks[].numberBeyondTransferLimit` | Optional, whole number |
+
+The species is not sent; it comes from the lot in SPAR. Errors on units and stocks use the field path, for example `plantingUnits[1].stocks[0].seedlotNumber: seedlot 99999 was not found in SPAR`.
+
+Responses: `201` created, `400` validation errors (each listed as `field: message`), `403` no allowed role for the opening's client (R, else O, else A holder of the primary tenure; see [OpeningClient.md](OpeningClient.md)), `404` opening not found, `422` file rejected by the virus scanner, `503` SPAR unavailable.
 
 ### 12.1 Activity Options
 
@@ -387,19 +433,27 @@ Responses: `201` created, `400` validation errors (each listed as `field: messag
 | `objectives` | Objectives in effect for the base |
 | `fundingSources` | Funding sources in effect for the base |
 
+### 12.2 SPAR Lookups
+
+Used by the Validate buttons of a Planting Stock (PostgreSQL mode only). Both apply the formats and rules of 10.2.
+
+| Endpoint | Returns |
+|---|---|
+| `GET /api/spar/lots/{lotNumber}` | `lotNumber` (normalized), `lotType` (`SEEDLOT` or `VEG_LOT`), `speciesCode`, `speciesDescription` |
+| `GET /api/spar/requests/{requestId}` | `requestId` (normalized, with the item), `lotNumber`, `lotType`, `speciesCode`, `speciesDescription` |
+
+Responses: `200` found, `400` invalid format or no valid tree species, `404` not found in SPAR, `503` SPAR unavailable.
+
+The SPAR adapter is chosen with `silva.integrations.spar.provider` (`SILVA_INTEGRATION_SPAR_PROVIDER`): `mock` (default) or `oracle`.
+
 ---
 
 ## 13. Information Still to Be Defined
 
 The following items require further clarification or additional requirements:
 
-- The remaining Planting Stock fields currently marked as TBD
 - The requirements for Direct seeding
 - The requirements for Native species planting
 - Whether “Native Plants” and “Native species planting” refer to the same activity base
-- Whether Planting specifications apply identically to Planned and Completed activities
-- How the activity-level Planting geometry is created when some Planting Units do not have spatial files
-- Whether the sum of Planting Unit planted areas must equal the activity’s Planned area or Treated area
-- Whether the sum of Planting Unit areas must remain within the Opening’s gross area
 - Minimum values, decimal precision, and formatting rules for area, cost, and quantity fields
 - The exact confirmation actions and outcomes for status-change and cancellation modals

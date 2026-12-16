@@ -220,10 +220,10 @@ These tables belong to external ministry systems. Under the Anti-Corruption Laye
 
 ### 3.5 Seed Planning and Registry System (SPAR)
 
-- **Target Provider Port:** `SparProvider` (`ca.bc.gov.restapi.results.common.provider.SparProvider`)
+- **Target Provider Port:** `SparProvider` (`ca.bc.gov.restapi.results.common.provider.SparProvider`), routed by `DelegatingSparProvider` on `silva.integrations.spar.provider` (`SILVA_INTEGRATION_SPAR_PROVIDER`, default `mock`)
 - **Domain Records / DTOs:** `SeedlotDetails`, `SparRequestSummary` (in `common.dto`)
-- **Adapters:** `OracleSparJdbcAdapter`, `RestApiSparAdapter`, `MockSparAdapter`
-- **Modernization Strategy:** Seed Planning and Registry System. Queried on-demand for planting activity verification and seedlot provenance.
+- **Adapters:** `OracleSparJdbcAdapter` (secondary read-only pool; reads `SEEDLOT`, `VEG_LOT`, `SPAR_REQUEST`, `REQUEST_ITEM`, `REQUEST_SEEDLOT`, `REQUEST_VEGLOT` and `ORG_UNIT`), `RestApiSparAdapter` (future SPAR REST API), `MockSparAdapter`
+- **Modernization Strategy:** Seed Planning and Registry System. Queried on-demand for planting activity verification and seedlot provenance: the create activity endpoint resolves the seedlot, veg lot or sowing request of each planting stock and its species, and `GET /api/spar/lots/{lotNumber}` and `GET /api/spar/requests/{requestId}` back the Validate buttons (see [CreateActivity.md](../CreateActivity.md)).
 
 | Table Name | Forestry Domain Description | Integration Context |
 | :--- | :--- | :--- |
@@ -551,7 +551,7 @@ The audit identified **24 cross-system foreign key constraints** in the Oracle d
    - `CUT_BLOCK_OPEN_ADMIN(cut_block_open_admin_id)` &larr; `ACTIVITY_TREATMENT_UNIT(cut_block_open_admin_id)` (`ATU_CBOA_FK`)
 2. **External Relational Checks &rarr; Domain Provider Ports (Command Path):**
    - `CUT_BLOCK_OPEN_ADMIN(cb_skey)` &rarr; `CUT_BLOCK(cb_skey)` (`CBOA_CB_FK`) &rarr; Validated by `TenureProvider.verifyCutBlock()`.
-   - `PLANTING_RSLT(request_skey, item_id)` &rarr; `REQUEST_ITEM` (`PR_SPARRI_FK`) &rarr; Validated by `SparProvider`.
+   - `PLANTING_RSLT(request_skey, item_id)` &rarr; `REQUEST_ITEM` (`PR_SPARRI_FK`, dropped by `V4.0.15`) &rarr; Validated by `SparProvider`.
    - `OPENING(admin_district_no, geo_district_no)` &rarr; `ORG_UNIT` (`O_OU_FK`, `O_OU_RESIDES_WITHIN_FK`) &rarr; Validated by `OrgUnitProvider`.
    - `SILVICULTURE_PROJECT(client_number)` &rarr; `FOREST_CLIENT` (`PROJ_FC2_FK`) &rarr; Validated by `ForestClientProvider`.
 3. **External Projections & Reverse Dependencies:**
