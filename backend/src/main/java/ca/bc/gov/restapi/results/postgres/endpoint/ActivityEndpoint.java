@@ -11,6 +11,7 @@ import ca.bc.gov.restapi.results.postgres.service.ActivitySpatialUploadService;
 import ca.bc.gov.restapi.results.postgres.service.CreateActivityService;
 import ca.bc.gov.restapi.results.postgres.service.CreateActivityService.SpatialUpload;
 import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -119,7 +120,12 @@ public class ActivityEndpoint {
           List<MultipartFile> unitFiles) {
     CreateActivityRequestDto dto;
     try {
-      dto = objectMapper.readValue(rawData, CreateActivityRequestDto.class);
+      // Fractional numbers must be rejected, not truncated, for the whole-number fields
+      dto =
+          objectMapper
+              .readerFor(CreateActivityRequestDto.class)
+              .without(DeserializationFeature.ACCEPT_FLOAT_AS_INT)
+              .readValue(rawData);
     } catch (JsonProcessingException e) {
       throw new ResponseStatusException(
           HttpStatus.BAD_REQUEST, "Invalid JSON in 'data': " + e.getOriginalMessage());

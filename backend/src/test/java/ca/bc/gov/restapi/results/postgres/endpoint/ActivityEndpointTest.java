@@ -34,6 +34,7 @@ import java.util.function.Supplier;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InOrder;
@@ -302,6 +303,28 @@ class ActivityEndpointTest {
               assertThat(e.getReason()).startsWith("Invalid JSON in 'data'");
             });
     verifyNoInteractions(virusScanService, createActivityService);
+  }
+
+  @ParameterizedTest
+  @CsvSource({"100.9, 0", "100, 0.9"})
+  void createRejectsFractionalWholeNumbers(String numberPlanted, String fileIndex) {
+    String data =
+        """
+        {"status":"PLANNED","baseCode":"PL","fundingSourceCodes":["BCP"],
+         "plannedDate":"2999-01-01","plannedArea":1.5,
+         "plantingUnits":[{"plantedArea":1.0,"fileIndex":%s,"stocks":[
+           {"method":"SEEDLOT","seedlotNumber":"63155","numberPlanted":%s}]}]}
+        """
+            .formatted(fileIndex, numberPlanted);
+
+    assertThatThrownBy(() -> endpoint.createActivity(OPENING_ID, data, null, null))
+        .isInstanceOfSatisfying(
+            ResponseStatusException.class,
+            e -> {
+              assertThat(e.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+              assertThat(e.getReason()).startsWith("Invalid JSON in 'data'");
+            });
+    verifyNoInteractions(createActivityService);
   }
 
   @Test
