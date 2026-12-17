@@ -73,3 +73,5 @@ This client determination logic is used across six key queries:
 - Standard Unit Search
 
 Both client number and location code follow the same priority hierarchy in all queries.
+
+The same order decides who can act on an opening (for example create an activity, see `OpeningClientResolver`): the user needs a role for one of the R holders; if there are none, one of the O holders; if there are none, one of the licensees.

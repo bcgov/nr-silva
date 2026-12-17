@@ -20,6 +20,7 @@ import ca.bc.gov.restapi.results.postgres.dto.ActivitySpatialUploadResponseDto;
 import ca.bc.gov.restapi.results.postgres.dto.CreateActivityRequestDto;
 import ca.bc.gov.restapi.results.postgres.dto.CreateActivityResponseDto;
 import ca.bc.gov.restapi.results.postgres.enums.ActivityStatus;
+import ca.bc.gov.restapi.results.postgres.service.ActivityBaseOptionsService;
 import ca.bc.gov.restapi.results.postgres.service.ActivitySpatialUploadService;
 import ca.bc.gov.restapi.results.postgres.service.CreateActivityService;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -58,7 +59,8 @@ class ActivityEndpointTest {
           uploadService,
           virusScanService,
           createActivityService,
-          new ObjectMapper().findAndRegisterModules());
+          new ObjectMapper().findAndRegisterModules(),
+          mock(ActivityBaseOptionsService.class));
 
   @Test
   void scansBeforeProcessingAndReturnsTheServiceResult() {

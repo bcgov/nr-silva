@@ -63,7 +63,7 @@ public abstract class AbstractActivityService implements ActivityService {
             .map(projection -> mapActivityToSearchResponse(projection, clientMap))
             .toList();
 
-    return new PageImpl<>(responseDtos, pagination, total);
+    return new PageImpl<>(addAdditionalFundingSources(responseDtos), pagination, total);
   }
 
   @Override
@@ -102,8 +102,22 @@ public abstract class AbstractActivityService implements ActivityService {
     return new PageImpl<>(responseDtos, pagination, total);
   }
 
+  /**
+   * Hook for databases that keep more than one funding source per activity. By default each
+   * activity only has the funding source read by the search query.
+   *
+   * @param activities the activities of the page
+   * @return the activities with their complete list of funding sources
+   */
+  protected List<ActivitySearchResponseDto> addAdditionalFundingSources(
+      List<ActivitySearchResponseDto> activities) {
+    return activities;
+  }
+
   private ActivitySearchResponseDto mapActivityToSearchResponse(
       ActivitySearchProjection projection, Map<String, ForestClientDto> clientMap) {
+    CodeDescriptionDto fundingSource =
+        mapCode(projection.getFundingSourceCode(), projection.getFundingSourceDescription());
 
     return new ActivitySearchResponseDto(
         projection.getActivityId(),
@@ -111,7 +125,7 @@ public abstract class AbstractActivityService implements ActivityService {
         mapCode(projection.getTechniqueCode(), projection.getTechniqueDescription()),
         mapCode(projection.getMethodCode(), projection.getMethodDescription()),
         projection.getIsComplete() != null && projection.getIsComplete() == 1L,
-        mapCode(projection.getFundingSourceCode(), projection.getFundingSourceDescription()),
+        fundingSource,
         projection.getFileId(),
         projection.getCutBlock(),
         projection.getOpeningId(),
@@ -121,7 +135,8 @@ public abstract class AbstractActivityService implements ActivityService {
         mapCode(projection.getOpeningCategoryCode(), projection.getOpeningCategoryDescription()),
         mapCode(projection.getOrgUnitCode(), projection.getOrgUnitDescription()),
         clientMap.getOrDefault(projection.getOpeningClientCode(), null),
-        projection.getUpdateTimestamp());
+        projection.getUpdateTimestamp(),
+        fundingSource == null ? List.of() : List.of(fundingSource));
   }
 
   private DisturbanceSearchResponseDto mapDisturbanceToSearchResponse(

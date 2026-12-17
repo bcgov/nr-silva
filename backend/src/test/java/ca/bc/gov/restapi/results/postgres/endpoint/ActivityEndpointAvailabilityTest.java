@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 
 import ca.bc.gov.restapi.results.common.clamav.VirusScanService;
+import ca.bc.gov.restapi.results.postgres.service.ActivityBaseOptionsService;
 import ca.bc.gov.restapi.results.postgres.service.ActivitySpatialUploadService;
 import ca.bc.gov.restapi.results.postgres.service.CreateActivityService;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -22,7 +23,9 @@ class ActivityEndpointAvailabilityTest {
               ActivitySpatialUploadService.class, () -> mock(ActivitySpatialUploadService.class))
           .withBean(VirusScanService.class, () -> mock(VirusScanService.class))
           .withBean(CreateActivityService.class, () -> mock(CreateActivityService.class))
-          .withBean(ObjectMapper.class, ObjectMapper::new);
+          .withBean(ObjectMapper.class, ObjectMapper::new)
+          .withBean(
+              ActivityBaseOptionsService.class, () -> mock(ActivityBaseOptionsService.class));
 
   @Test
   void registersInPostgresMode() {

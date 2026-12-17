@@ -3,12 +3,17 @@ import { ActivitySpatialUploadResponseDto } from "@/services/OpenApi";
 
 export type ActivityStatusValue = 'PLANNED' | 'COMPLETED';
 
+/** What the activity is: chosen in the setup modal and carried in the wizard's query params. */
+export type ActivityDefinitionType = {
+  status: ActivityStatusValue;
+  baseCode?: string;
+  techniqueCode?: string;
+  methodCode?: string;
+  objectiveCodes: string[];
+};
+
+/** Fields entered in the wizard steps. */
 export type ActivityFormType = {
-  status?: FormInputType<ActivityStatusValue>;
-  baseCode?: FormInputType<string>;
-  techniqueCode?: FormInputType<string>;
-  methodCode?: FormInputType<string>;
-  objectiveCodes?: FormInputType<string[]>;
   fundingSourceCodes?: FormInputType<string[]>;
   projectNumber?: FormInputType<string>;
   licenseeActivityId?: FormInputType<string>;

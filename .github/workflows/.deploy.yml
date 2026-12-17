@@ -78,9 +78,9 @@ jobs:
         run: |
           # If not set, use default routes
           if [ -n "${{ inputs.allowed_origins }}" ]; then
-            echo "allowed_origins=${{ inputs.allowed_origins }}" >> $GITHUB_OUTPUT
+            echo "allowed_origins=${{ inputs.allowed_origins }}" >> "$GITHUB_OUTPUT"
           else
-            echo "allowed_origins=https://${{ github.event.repository.name }}-${{ inputs.frontend_route || inputs.target }}-frontend.apps.silver.devops.gov.bc.ca" >> $GITHUB_OUTPUT
+            echo "allowed_origins=https://${{ github.event.repository.name }}-${{ inputs.frontend_route || inputs.target }}-frontend.apps.silver.devops.gov.bc.ca" >> "$GITHUB_OUTPUT"
           fi
 
       - name: OpenShift Init

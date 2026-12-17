@@ -51,15 +51,26 @@ public interface CutBlockOpenAdminPostgresRepository
   @Lock(LockModeType.PESSIMISTIC_WRITE)
   List<CutBlockOpenAdminEntity> findAllByOpeningId(Long openingId);
 
+  /**
+   * Returns the prime licence CBOA row of an opening, if any.
+   *
+   * @param openingId opening to inspect
+   * @param openingPrimeLicenceInd prime licence indicator, {@code "Y"} for the prime row
+   * @return the first matching row
+   */
+  Optional<CutBlockOpenAdminEntity> findFirstByOpeningIdAndOpeningPrimeLicenceInd(
+      Long openingId, String openingPrimeLicenceInd);
+
   // Mirrors Oracle edit_tenure duplicate-opening check: opening_id IS NOT NULL
   @Query(
       """
       SELECT CASE WHEN COUNT(c) > 0 THEN true ELSE false END
       FROM CutBlockOpenAdminEntity c
-      WHERE c.forestFileId = :fileId
-        AND c.cutBlockId = :cutBlockId
-        AND (:cuttingPermit IS NULL AND c.cuttingPermitId IS NULL
-             OR c.cuttingPermitId = :cuttingPermit)
+      WHERE UPPER(TRIM(c.forestFileId)) = UPPER(CAST(:fileId AS string))
+        AND UPPER(TRIM(c.cutBlockId)) = UPPER(CAST(:cutBlockId AS string))
+        AND ((:cuttingPermit IS NULL
+              AND (c.cuttingPermitId IS NULL OR TRIM(c.cuttingPermitId) = ''))
+             OR UPPER(TRIM(c.cuttingPermitId)) = UPPER(CAST(:cuttingPermit AS string)))
         AND c.openingId IS NOT NULL
       """)
   boolean existsAllocatedByTenure(
@@ -71,10 +82,11 @@ public interface CutBlockOpenAdminPostgresRepository
       """
       SELECT CASE WHEN COUNT(c) > 0 THEN true ELSE false END
       FROM CutBlockOpenAdminEntity c
-      WHERE c.forestFileId = :fileId
-        AND c.cutBlockId = :cutBlockId
-        AND (:cuttingPermit IS NULL AND c.cuttingPermitId IS NULL
-             OR c.cuttingPermitId = :cuttingPermit)
+      WHERE UPPER(TRIM(c.forestFileId)) = UPPER(CAST(:fileId AS string))
+        AND UPPER(TRIM(c.cutBlockId)) = UPPER(CAST(:cutBlockId AS string))
+        AND ((:cuttingPermit IS NULL
+              AND (c.cuttingPermitId IS NULL OR TRIM(c.cuttingPermitId) = ''))
+             OR UPPER(TRIM(c.cuttingPermitId)) = UPPER(CAST(:cuttingPermit AS string)))
         AND c.openingId IS NOT NULL
         AND c.openingId <> :openingId
       """)

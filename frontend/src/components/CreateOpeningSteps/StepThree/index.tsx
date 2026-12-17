@@ -1,6 +1,6 @@
 
-import { Column, Grid, Stack, FileUploaderItem, Button, TableContainer, Table, TableHead, TableRow, TableHeader, TableBody, TableCell, Tag } from "@carbon/react";
-import MapPreview from "@/components/MapPreview";
+import { Column, Grid, Stack, Button, TableContainer, Table, TableHead, TableRow, TableHeader, TableBody, TableCell, Tag } from "@carbon/react";
+import SpatialFilePreview from "@/components/common/SpatialFilePreview";
 import DisplayField from "@/components/DisplayField";
 import { CreateOpeningFormType } from "@/screens/CreateOpening/definitions";
 import { useQuery } from "@tanstack/react-query";
@@ -64,11 +64,10 @@ const StepThree = ({ form, setStep }: props) => {
 
           <Column sm={4} md={8} lg={16}>
             <Stack gap={5}>
-              <MapPreview geojson={form.file?.validatedObj?.geoJson as GeoJSON.FeatureCollection ?? null} />
-              <FileUploaderItem
-                className="default-file-uploader-item"
-                name={form.file?.value?.name ?? "No file selected"}
-                status="complete"
+              <SpatialFilePreview
+                fileName={form.file?.value?.name ?? "No file selected"}
+                isComplete
+                geojson={form.file?.validatedObj?.geoJson as GeoJSON.FeatureCollection ?? null}
               />
             </Stack>
           </Column>

@@ -9,6 +9,7 @@ import { ActivitySearchResponseDto } from "@/services/OpenApi";
 import { OpeningDetailsRoute } from "@/routes/config";
 import { DEEP_LINK_PARAMS } from "@/constants/deepLinkConstants";
 import { getClientLabel, getClientSimpleLabel } from "@/utils/ForestClientUtils";
+import { formatCodeDescriptionList } from "@/utils/multiSelectUtils";
 import usePolygonAvailability from "@/hooks/usePolygonAvailability";
 import SpatialCheckbox from "../SpatialCheckbox";
 import { ActivityStatusTag } from "../Tags";
@@ -129,19 +130,21 @@ const ActivitySearchTableRow = ({
           );
         }
         return PLACE_HOLDER;
-      case "fundingSource":
-        if (rowData.fundingSource) {
-          return (
-            <DefinitionTooltip
-              openOnHover
-              definition={rowData.fundingSource.description}
-              align="left"
-            >
-              <span>{rowData.fundingSource.code}</span>
-            </DefinitionTooltip>
-          );
-        }
-        return PLACE_HOLDER;
+      case "fundingSource": {
+        const { tooltipDefinition, displayText } = formatCodeDescriptionList(
+          rowData.fundingSources?.length ? rowData.fundingSources : [rowData.fundingSource]
+        );
+        if (displayText === PLACE_HOLDER) return PLACE_HOLDER;
+        return (
+          <DefinitionTooltip
+            openOnHover
+            definition={tooltipDefinition.map((line) => <div key={line}>{line}</div>)}
+            align="left"
+          >
+            <span>{displayText}</span>
+          </DefinitionTooltip>
+        );
+      }
       case "openingClient":
         if (rowData.openingClient) {
           return (

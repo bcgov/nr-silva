@@ -1,6 +1,6 @@
 import { SortItemsOptions } from "@carbon/react/lib/components/MultiSelect/MultiSelectPropTypes";
 import { CodeDescriptionDto } from "@/services/OpenApi";
-import { PLACE_HOLDER } from "@/constants";
+import { PLACE_HOLDER, UNIQUE_CHARACTERS_UNICODE } from "@/constants";
 
 interface MultiSelectEvent {
   selectedItems: CodeDescriptionDto[];
@@ -45,6 +45,27 @@ const extractCodesFromCodeDescriptionArr = (arr: (CodeDescriptionDto | null | un
   arr.filter((item): item is CodeDescriptionDto => item != null && item.code != null).map((item) => item.code!)
 );
 
+/**
+ * Formats a list of code descriptions as tooltip lines ("code - description") and a
+ * bullet-separated code display text, skipping empty items.
+ */
+const formatCodeDescriptionList = (
+  items: (CodeDescriptionDto | null | undefined)[],
+): { tooltipDefinition: string[]; displayText: string } => {
+  const validItems = items.filter(
+    (item): item is CodeDescriptionDto => item != null && codeDescriptionToDisplayText(item) !== PLACE_HOLDER
+  );
+
+  const displayText = extractCodesFromCodeDescriptionArr(validItems)
+    .filter((code) => code !== '')
+    .join(` ${UNIQUE_CHARACTERS_UNICODE.BULLET} `);
+
+  return {
+    tooltipDefinition: validItems.map((item) => codeDescriptionToDisplayText(item)),
+    displayText: displayText.length ? displayText : PLACE_HOLDER,
+  };
+};
+
 interface SelectableCodeDescriptionDto extends CodeDescriptionDto {
   isSelectAll?: boolean;
 }
@@ -72,6 +93,7 @@ export {
   filterCodeDescriptionItems,
   codeDescriptionToDisplayText,
   extractCodesFromCodeDescriptionArr,
+  formatCodeDescriptionList,
   type SelectableCodeDescriptionDto,
   type SortItemsOptions as SortOptions,
   type MultiSelectEvent

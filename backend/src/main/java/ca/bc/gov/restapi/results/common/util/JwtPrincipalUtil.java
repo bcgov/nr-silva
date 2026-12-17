@@ -462,28 +462,41 @@ public class JwtPrincipalUtil {
 
   private static Triple<String, String, String> extractNameClaim(Map<String, Object> claims) {
     String displayName = getDisplayNameValue(claims);
-    String firstName = StringUtils.EMPTY;
-    String lastName = StringUtils.EMPTY;
 
     if (displayName.contains(",")) {
-      String[] parts = displayName.split(",", 2);
-      if (parts.length > 1) {
-        firstName = parts[1].trim();
-        if (firstName.contains(" ")) {
-          firstName = firstName.split(" ")[0].trim();
-        }
-      }
-
-      lastName = parts[0].trim();
-      if (lastName.contains(" ")) {
-        String[] lastParts = lastName.split(" ", 2);
-        lastName = lastParts.length > 1 ? lastParts[1].trim() : lastName;
-      }
-    } else if (displayName.contains(" ")) {
-      int indexFirstSpace = displayName.indexOf(' ');
-      firstName = displayName.substring(0, indexFirstSpace);
-      lastName = displayName.substring(indexFirstSpace).trim();
+      return extractCommaSeparatedName(displayName);
     }
+
+    if (displayName.contains(" ")) {
+      // Usually BCeID contains space. E.g.: NRS Load Test-3
+      int indexFirstSpace = displayName.indexOf(' ');
+      String firstName = displayName.substring(0, indexFirstSpace);
+      String lastName = displayName.substring(indexFirstSpace).trim();
+      return Triple.of(displayName, firstName, lastName);
+    }
+
+    return Triple.of(displayName, "", "");
+  }
+
+  private static Triple<String, String, String> extractCommaSeparatedName(String displayName) {
+    int commaIndex = displayName.indexOf(',');
+    String rawLastName = displayName.substring(0, commaIndex).trim();
+    String rawFirstName = displayName.substring(commaIndex + 1).trim();
+
+    // Ignore any extra comma segments (e.g. "Smith, John, Extra") and trailing info (e.g. "WLRS:EX")
+    int secondCommaIndex = rawFirstName.indexOf(',');
+    String firstCandidate =
+        secondCommaIndex >= 0
+            ? rawFirstName.substring(0, secondCommaIndex).trim()
+            : rawFirstName;
+    int firstSpaceIndex = firstCandidate.indexOf(' ');
+    String firstName =
+        firstSpaceIndex >= 0 ? firstCandidate.substring(0, firstSpaceIndex).trim() : firstCandidate;
+
+    // Remove 'de' or other starting prefix before the first space
+    int lastSpaceIndex = rawLastName.indexOf(' ');
+    String lastName =
+        lastSpaceIndex >= 0 ? rawLastName.substring(lastSpaceIndex + 1).trim() : rawLastName;
 
     return Triple.of(displayName, firstName, lastName);
   }
