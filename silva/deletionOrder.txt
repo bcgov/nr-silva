@@ -5,6 +5,7 @@ harvest_sale
 forest_cover_archive_geometry
 stocking_layer_species_archive
 silv_relief_application
+silv_activity_xref
 planting_rslt
 opening_geometry
 forhealth_rslt_archive
@@ -29,6 +30,8 @@ standards_regime_layer_species
 standards_regime_client
 spar_request
 silv_project_comment_link
+silv_base_objective_xref
+silv_base_funding_xref
 opening_tenure_association_history
 opening_comment_link
 opening_attachment
@@ -86,7 +89,6 @@ silv_milestone_type_code
 silv_cut_phase_code
 silv_comment_type_code
 silv_comment_source_code
-silv_activity_measurement_code
 sale_type_code
 sale_method_code
 reforest_declare_type_code
@@ -110,12 +112,10 @@ biogeoclimatic_catalogue
 age_class_code
 tree_cover_pattern_code
 tenure_file_status_code
-silv_technique_code
 silv_reserve_objective_code
 silv_reserve_code
-silv_method_code
 silv_damage_agent_code
-silv_base_code
+silv_activity_measurement_code
 sb_category_code
 salvage_type_code
 results_audit_action_code
@@ -135,10 +135,13 @@ stocking_layer_code
 stocking_class_code
 site_index_source_code
 site_class_code
-silv_fund_srce_code
+silv_technique_code
+silv_method_code
 corp_capture_method
+silv_fund_srce_code
 data_source_code
 silv_tree_species_code
+silv_base_code
 tree_species_code
 stocking_type_code
 stocking_status_code

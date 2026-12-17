@@ -419,8 +419,8 @@
          <column autoUpdated="false" defaultValue="null" digits="0" id="2" name="forest_file_id" nullable="false" remarks="File identification assigned to Provincial Forest Use files. Assigned file number. Usually the Licence, Tenure or Private Mark number." size="10" type="varchar" typeCode="12"/>
          <column autoUpdated="false" defaultValue="null" digits="0" id="3" name="cutting_permit_id" nullable="true" remarks="Identifier for a cutting permit associated with a harvesting tenure." size="3" type="varchar" typeCode="12"/>
          <column autoUpdated="false" defaultValue="null" digits="0" id="4" name="timber_mark" nullable="true" remarks="Unique identifying set of characters to be stamped or marked on the end of each log to associate the log with the specific authority to harvest and move timber." size="10" type="varchar" typeCode="12">
-            <parent column="timber_mark" foreignKey="cblk_tm_fk" implied="false" onDeleteCascade="false" schema="silva" table="timber_mark"/>
             <parent column="timber_mark" foreignKey="cb_haa_fk" implied="false" onDeleteCascade="false" schema="silva" table="hauling_authority"/>
+            <parent column="timber_mark" foreignKey="cblk_tm_fk" implied="false" onDeleteCascade="false" schema="silva" table="timber_mark"/>
          </column>
          <column autoUpdated="false" defaultValue="null" digits="0" id="5" name="cut_block_id" nullable="false" remarks="Identifier for a cut block of a harvesting tenure (within a cutting permit for tenures with cp&quot;s)." size="10" type="varchar" typeCode="12"/>
          <column autoUpdated="false" defaultValue="'N'::character varying" digits="0" id="6" name="sp_exempt_ind" nullable="false" remarks="Only set to &quot;Y&quot; for &quot;Exemption for silviculture Prescriptions&quot; under sec. 30 of the Forest Practices Code of British Columbia Act, eg cut blocks under one hectare, or the use of the land will be incompatible with the establishment of a free growing stand." size="1" type="varchar" typeCode="12"/>
@@ -2616,6 +2616,7 @@
       <table name="silv_activity_measurement_code" remarks="" schema="silva" type="TABLE">
          <column autoUpdated="false" defaultValue="null" digits="0" id="0" name="silv_activity_measurement_code" nullable="false" remarks="A code indicating the measurement code for the activity." size="3" type="varchar" typeCode="12">
             <child column="silv_activity_measurement_code" foreignKey="atu_sam_fk" implied="false" onDeleteCascade="false" schema="silva" table="activity_treatment_unit"/>
+            <child column="silv_activity_measurement_code" foreignKey="sax_sam_fk" implied="false" onDeleteCascade="false" schema="silva" table="silv_activity_xref"/>
          </column>
          <column autoUpdated="false" defaultValue="null" digits="0" id="1" name="description" nullable="false" remarks="Full description of code value." size="120" type="varchar" typeCode="12"/>
          <column autoUpdated="false" defaultValue="null" digits="0" id="2" name="effective_date" nullable="false" remarks="The date the value is available for use." size="22" type="timestamp" typeCode="93"/>
@@ -2624,6 +2625,36 @@
          <primaryKey column="silv_activity_measurement_code" sequenceNumberInPK="1"/>
          <index name="silv_activity_measurement_code_pkey" unique="true">
             <column ascending="true" name="silv_activity_measurement_code"/>
+         </index>
+      </table>
+      <table name="silv_activity_xref" remarks="Valid combinations of activity base, technique and method." schema="silva" type="TABLE">
+         <column autoUpdated="false" defaultValue="null" digits="0" id="0" name="silv_activity_xref_id" nullable="false" remarks="" size="19" type="int8" typeCode="-5"/>
+         <column autoUpdated="false" defaultValue="null" digits="0" id="1" name="silv_activity_measurement_code" nullable="false" remarks="Unit in which the activity is measured." size="3" type="varchar" typeCode="12">
+            <parent column="silv_activity_measurement_code" foreignKey="sax_sam_fk" implied="false" onDeleteCascade="false" schema="silva" table="silv_activity_measurement_code"/>
+         </column>
+         <column autoUpdated="false" defaultValue="null" digits="0" id="2" name="silv_base_code" nullable="false" remarks="" size="2" type="varchar" typeCode="12">
+            <parent column="silv_base_code" foreignKey="sax_sbc_fk" implied="false" onDeleteCascade="false" schema="silva" table="silv_base_code"/>
+         </column>
+         <column autoUpdated="false" defaultValue="null" digits="0" id="3" name="silv_technique_code" nullable="true" remarks="Technique of the combination; NULL when the base is used without a technique." size="2" type="varchar" typeCode="12">
+            <parent column="silv_technique_code" foreignKey="sax_stc_fk" implied="false" onDeleteCascade="false" schema="silva" table="silv_technique_code"/>
+         </column>
+         <column autoUpdated="false" defaultValue="null" digits="0" id="4" name="silv_method_code" nullable="true" remarks="Method of the combination; NULL when the base and technique are used without a method." size="5" type="varchar" typeCode="12">
+            <parent column="silv_method_code" foreignKey="sax_smc_fk" implied="false" onDeleteCascade="false" schema="silva" table="silv_method_code"/>
+         </column>
+         <column autoUpdated="false" defaultValue="null" digits="2" id="5" name="estimated_unit_cost" nullable="false" remarks="Estimated cost per measurement unit." size="9" type="numeric" typeCode="2"/>
+         <column autoUpdated="false" defaultValue="null" digits="0" id="6" name="entry_userid" nullable="false" remarks="" size="30" type="varchar" typeCode="12"/>
+         <column autoUpdated="false" defaultValue="null" digits="0" id="7" name="entry_timestamp" nullable="false" remarks="" size="22" type="timestamp" typeCode="93"/>
+         <column autoUpdated="false" defaultValue="null" digits="0" id="8" name="update_userid" nullable="false" remarks="" size="30" type="varchar" typeCode="12"/>
+         <column autoUpdated="false" defaultValue="null" digits="0" id="9" name="update_timestamp" nullable="false" remarks="" size="22" type="timestamp" typeCode="93"/>
+         <column autoUpdated="false" defaultValue="null" digits="0" id="10" name="revision_count" nullable="false" remarks="" size="10" type="int4" typeCode="4"/>
+         <primaryKey column="silv_activity_xref_id" sequenceNumberInPK="1"/>
+         <index name="silv_activity_xref_pkey" unique="true">
+            <column ascending="true" name="silv_activity_xref_id"/>
+         </index>
+         <index name="sax_uk" unique="true">
+            <column ascending="true" name="silv_base_code"/>
+            <column ascending="true" name="silv_technique_code"/>
+            <column ascending="true" name="silv_method_code"/>
          </index>
       </table>
       <table name="silv_admin_zone" remarks="An entity identifying the valid administrative zones for organization units (i.e., district)." schema="silva" type="TABLE">
@@ -2648,6 +2679,9 @@
       <table name="silv_base_code" remarks="" schema="silva" type="TABLE">
          <column autoUpdated="false" defaultValue="null" digits="0" id="0" name="silv_base_code" nullable="false" remarks="Identifies a primary category of Silviculture Activity." size="2" type="varchar" typeCode="12">
             <child column="silv_base_code" foreignKey="atu_sbc_fk" implied="false" onDeleteCascade="false" schema="silva" table="activity_treatment_unit"/>
+            <child column="silv_base_code" foreignKey="sax_sbc_fk" implied="false" onDeleteCascade="false" schema="silva" table="silv_activity_xref"/>
+            <child column="silv_base_code" foreignKey="sbfx_sbc_fk" implied="false" onDeleteCascade="false" schema="silva" table="silv_base_funding_xref"/>
+            <child column="silv_base_code" foreignKey="sbox_sbc_fk" implied="false" onDeleteCascade="false" schema="silva" table="silv_base_objective_xref"/>
             <child column="silv_base_code" foreignKey="proj_sbc_fk" implied="false" onDeleteCascade="false" schema="silva" table="silviculture_project"/>
          </column>
          <column autoUpdated="false" defaultValue="null" digits="0" id="1" name="description" nullable="false" remarks="Full description of code value." size="120" type="varchar" typeCode="12"/>
@@ -2657,6 +2691,34 @@
          <primaryKey column="silv_base_code" sequenceNumberInPK="1"/>
          <index name="silv_base_code_pkey" unique="true">
             <column ascending="true" name="silv_base_code"/>
+         </index>
+      </table>
+      <table name="silv_base_funding_xref" remarks="Funding sources that can be used with an activity base." schema="silva" type="TABLE">
+         <column autoUpdated="false" defaultValue="null" digits="0" id="0" name="silv_fund_srce_code" nullable="false" remarks="" size="3" type="varchar" typeCode="12">
+            <parent column="silv_fund_srce_code" foreignKey="sbfx_sfsc_fk" implied="false" onDeleteCascade="false" schema="silva" table="silv_fund_srce_code"/>
+         </column>
+         <column autoUpdated="false" defaultValue="null" digits="0" id="1" name="silv_base_code" nullable="false" remarks="" size="2" type="varchar" typeCode="12">
+            <parent column="silv_base_code" foreignKey="sbfx_sbc_fk" implied="false" onDeleteCascade="false" schema="silva" table="silv_base_code"/>
+         </column>
+         <primaryKey column="silv_fund_srce_code" sequenceNumberInPK="1"/>
+         <primaryKey column="silv_base_code" sequenceNumberInPK="2"/>
+         <index name="silv_base_funding_xref_pkey" unique="true">
+            <column ascending="true" name="silv_fund_srce_code"/>
+            <column ascending="true" name="silv_base_code"/>
+         </index>
+      </table>
+      <table name="silv_base_objective_xref" remarks="Objectives that can be used with an activity base." schema="silva" type="TABLE">
+         <column autoUpdated="false" defaultValue="null" digits="0" id="0" name="silv_base_code" nullable="false" remarks="" size="2" type="varchar" typeCode="12">
+            <parent column="silv_base_code" foreignKey="sbox_sbc_fk" implied="false" onDeleteCascade="false" schema="silva" table="silv_base_code"/>
+         </column>
+         <column autoUpdated="false" defaultValue="null" digits="0" id="1" name="silv_objective_code" nullable="false" remarks="" size="3" type="varchar" typeCode="12">
+            <parent column="silv_objective_code" foreignKey="sbox_soc_fk" implied="false" onDeleteCascade="false" schema="silva" table="silv_objective_code"/>
+         </column>
+         <primaryKey column="silv_base_code" sequenceNumberInPK="1"/>
+         <primaryKey column="silv_objective_code" sequenceNumberInPK="2"/>
+         <index name="silv_base_objective_xref_pkey" unique="true">
+            <column ascending="true" name="silv_base_code"/>
+            <column ascending="true" name="silv_objective_code"/>
          </index>
       </table>
       <table name="silv_comment_source_code" remarks="" schema="silva" type="TABLE">
@@ -2734,6 +2796,7 @@
             <child column="plan_silv_fund_srce_code" foreignKey="atu_sfsc_plnd_fk" implied="false" onDeleteCascade="false" schema="silva" table="activity_treatment_unit"/>
             <child column="silv_fund_srce_code" foreignKey="atu_sfsc_fk" implied="false" onDeleteCascade="false" schema="silva" table="activity_treatment_unit"/>
             <child column="silv_fund_srce_code" foreignKey="atufs_sfsc_fk" implied="false" onDeleteCascade="false" schema="silva" table="activity_tu_fund_srce"/>
+            <child column="silv_fund_srce_code" foreignKey="sbfx_sfsc_fk" implied="false" onDeleteCascade="false" schema="silva" table="silv_base_funding_xref"/>
          </column>
          <column autoUpdated="false" defaultValue="null" digits="0" id="1" name="description" nullable="false" remarks="Full description of code value." size="120" type="varchar" typeCode="12"/>
          <column autoUpdated="false" defaultValue="null" digits="0" id="2" name="effective_date" nullable="false" remarks="The date the value is available for use." size="22" type="timestamp" typeCode="93"/>
@@ -2748,6 +2811,7 @@
          <column autoUpdated="false" defaultValue="null" digits="0" id="0" name="silv_method_code" nullable="false" remarks="Describes the specific machinery or method used for the base activity (eg. SHEAR = hand shears). A code for the method category of silvicultural activity planned." size="5" type="varchar" typeCode="12">
             <child column="plan_silv_method_code" foreignKey="atu_smc_plnd_fk" implied="false" onDeleteCascade="false" schema="silva" table="activity_treatment_unit"/>
             <child column="silv_method_code" foreignKey="atu_smc_fk" implied="false" onDeleteCascade="false" schema="silva" table="activity_treatment_unit"/>
+            <child column="silv_method_code" foreignKey="sax_smc_fk" implied="false" onDeleteCascade="false" schema="silva" table="silv_activity_xref"/>
          </column>
          <column autoUpdated="false" defaultValue="null" digits="0" id="1" name="description" nullable="false" remarks="The full description of the code value." size="120" type="varchar" typeCode="12"/>
          <column autoUpdated="false" defaultValue="null" digits="0" id="2" name="effective_date" nullable="false" remarks="The date the value is available for use." size="22" type="timestamp" typeCode="93"/>
@@ -2780,6 +2844,7 @@
             <child column="silv_objective_code_2" foreignKey="atu_soc2_fk" implied="false" onDeleteCascade="false" schema="silva" table="activity_treatment_unit"/>
             <child column="silv_objective_code_3" foreignKey="atu_soc3_fk" implied="false" onDeleteCascade="false" schema="silva" table="activity_treatment_unit"/>
             <child column="silv_objective_code" foreignKey="atuo_soc_fk" implied="false" onDeleteCascade="false" schema="silva" table="activity_tu_objective"/>
+            <child column="silv_objective_code" foreignKey="sbox_soc_fk" implied="false" onDeleteCascade="false" schema="silva" table="silv_base_objective_xref"/>
          </column>
          <column autoUpdated="false" defaultValue="null" digits="0" id="1" name="description" nullable="false" remarks="The full description of the code value." size="120" type="varchar" typeCode="12"/>
          <column autoUpdated="false" defaultValue="null" digits="0" id="2" name="effective_date" nullable="false" remarks="The date the value is available for use." size="22" type="timestamp" typeCode="93"/>
@@ -2949,6 +3014,7 @@
          <column autoUpdated="false" defaultValue="null" digits="0" id="0" name="silv_technique_code" nullable="false" remarks="Describes the broad category of technique, used for the base activity (eg.BU = BURN)." size="2" type="varchar" typeCode="12">
             <child column="plan_silv_technique_code" foreignKey="atu_stc_plnd_fk" implied="false" onDeleteCascade="false" schema="silva" table="activity_treatment_unit"/>
             <child column="silv_technique_code" foreignKey="atu_stc_fk" implied="false" onDeleteCascade="false" schema="silva" table="activity_treatment_unit"/>
+            <child column="silv_technique_code" foreignKey="sax_stc_fk" implied="false" onDeleteCascade="false" schema="silva" table="silv_activity_xref"/>
          </column>
          <column autoUpdated="false" defaultValue="null" digits="0" id="1" name="description" nullable="false" remarks="The full description of the code value." size="120" type="varchar" typeCode="12"/>
          <column autoUpdated="false" defaultValue="null" digits="0" id="2" name="effective_date" nullable="false" remarks="The date the value is available for use." size="22" type="timestamp" typeCode="93"/>
@@ -3013,8 +3079,8 @@
          </column>
          <column autoUpdated="false" defaultValue="null" digits="0" id="2" name="fiscal_year" nullable="false" remarks="The fiscal year in which the project commenced, or, in the case of a planned project, is expected to commence. A component of the concatenated business key which consists of: SILV BASE CODE FISCAL YEAR ORG UNIT CODE PROJECT SEQUENCE e.g. PL2006DCR035A" size="5" type="int2" typeCode="5"/>
          <column autoUpdated="false" defaultValue="null" digits="0" id="3" name="org_unit_no" nullable="false" remarks="Unique physical identifier for the storage of organizational unit codes for the Ministry of Forests&quot; offices. Values stored here are for the computer&quot;s use only, and are not to be used by people as &quot;ministry codes&quot;." size="19" type="int8" typeCode="-5">
-            <parent column="org_unit_no" foreignKey="proj_saz_fk" implied="false" onDeleteCascade="false" schema="silva" table="silv_admin_zone"/>
             <parent column="org_unit_no" foreignKey="proj_ou_fk" implied="false" onDeleteCascade="false" schema="silva" table="org_unit"/>
+            <parent column="org_unit_no" foreignKey="proj_saz_fk" implied="false" onDeleteCascade="false" schema="silva" table="silv_admin_zone"/>
          </column>
          <column autoUpdated="false" defaultValue="null" digits="0" id="4" name="project_sequence" nullable="false" remarks="A one to four character identifier that is meaningful to the user and assists in distinguishing one Project from another within the same SILV BASE CODE, FISCAL YEAR, ORG UNIT CODE. A component of the concatenated business key which consists of: SILV BASE CODE FISCAL YEAR ORG UNIT CODE PROJECT SEQUENCE e.g. PL2006DCR035A" size="4" type="varchar" typeCode="12"/>
          <column autoUpdated="false" defaultValue="null" digits="0" id="5" name="project_location" nullable="true" remarks="A comment regarding the general location of the project." size="30" type="varchar" typeCode="12"/>
