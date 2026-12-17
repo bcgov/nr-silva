@@ -1,5 +1,5 @@
 import React from 'react';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import MapPreview from '../../../components/MapPreview';
 import { openingStyle, activityStyle } from '../../../types/MapLayer';
@@ -22,6 +22,16 @@ vi.mock('react-leaflet', () => ({
   TileLayer: () => <div data-testid="tile-layer" />,
   ZoomControl: () => <div data-testid="zoom-control" />,
   useMap: () => mockMap,
+  LayersControl: Object.assign(
+    ({ children }: any) => <div data-testid="layers-control">{children}</div>,
+    {
+      Overlay: ({ name, checked, children }: any) => (
+        <div data-testid="layers-overlay" data-name={name} data-checked={String(!!checked)}>
+          {children}
+        </div>
+      ),
+    }
+  ),
   GeoJSON: ({ data, style }: any) => (
     <div
       data-testid="geojson-layer"
@@ -111,7 +121,7 @@ describe('MapPreview', () => {
         color: openingStyle.color,
       })
     );
-    expect(screen.queryByRole('button', { name: /hold to show opening spatial/i })).not.toBeInTheDocument();
+    expect(screen.queryByTestId('layers-control')).not.toBeInTheDocument();
   });
 
   it('renders activity geojson with activityStyle when mapType is activity', () => {
@@ -129,10 +139,10 @@ describe('MapPreview', () => {
         color: activityStyle.color,
       })
     );
-    expect(screen.queryByRole('button', { name: /hold to show opening spatial/i })).not.toBeInTheDocument();
+    expect(screen.queryByTestId('layers-control')).not.toBeInTheDocument();
   });
 
-  it('renders hold button when mapType is activity and openingGeojson is provided', () => {
+  it('renders checked activity and opening layers when opening spatial is provided', () => {
     render(
       <MapPreview
         geojson={sampleActivityGeojson}
@@ -141,11 +151,22 @@ describe('MapPreview', () => {
       />
     );
 
-    const button = screen.getByRole('button', { name: /hold to show opening spatial/i });
-    expect(button).toBeInTheDocument();
+    const overlays = screen.getAllByTestId('layers-overlay');
+    expect(overlays.map((o) => o.getAttribute('data-name'))).toEqual(['Opening spatial', 'Activity spatial']);
+    overlays.forEach((o) => expect(o).toHaveAttribute('data-checked', 'true'));
+
+    const [openingLayer, activityLayer] = screen.getAllByTestId('geojson-layer');
+    expect(JSON.parse(openingLayer.getAttribute('data-geojson') || '{}')).toEqual(sampleOpeningGeojson);
+    expect(JSON.parse(openingLayer.getAttribute('data-style') || '{}')).toEqual(
+      expect.objectContaining({ fillColor: openingStyle.fillColor })
+    );
+    expect(JSON.parse(activityLayer.getAttribute('data-geojson') || '{}')).toEqual(sampleActivityGeojson);
+    expect(JSON.parse(activityLayer.getAttribute('data-style') || '{}')).toEqual(
+      expect.objectContaining({ fillColor: activityStyle.fillColor })
+    );
   });
 
-  it('does not render hold button if openingGeojson has empty features', () => {
+  it('does not render layers control if openingGeojson has empty features', () => {
     render(
       <MapPreview
         geojson={sampleActivityGeojson}
@@ -154,109 +175,8 @@ describe('MapPreview', () => {
       />
     );
 
-    expect(screen.queryByRole('button', { name: /hold to show opening spatial/i })).not.toBeInTheDocument();
-  });
-
-  it('switches to opening spatial on mouse down and restores activity on mouse up', () => {
-    render(
-      <MapPreview
-        geojson={sampleActivityGeojson}
-        openingGeojson={sampleOpeningGeojson}
-        mapType="activity"
-      />
-    );
-
-    const button = screen.getByRole('button', { name: /hold to show opening spatial/i });
-    let geoJsonLayer = screen.getByTestId('geojson-layer');
-
-    // Initially activity style and geometry
-    expect(JSON.parse(geoJsonLayer.getAttribute('data-style') || '{}')).toEqual(
-      expect.objectContaining({ fillColor: activityStyle.fillColor })
-    );
-    expect(JSON.parse(geoJsonLayer.getAttribute('data-geojson') || '{}')).toEqual(sampleActivityGeojson);
-
-    // Mouse down: hold to show opening
-    fireEvent.mouseDown(button);
-    expect(screen.getByRole('button', { name: /showing opening spatial/i })).toBeInTheDocument();
-
-    geoJsonLayer = screen.getByTestId('geojson-layer');
-    expect(JSON.parse(geoJsonLayer.getAttribute('data-style') || '{}')).toEqual(
-      expect.objectContaining({ fillColor: openingStyle.fillColor })
-    );
-    expect(JSON.parse(geoJsonLayer.getAttribute('data-geojson') || '{}')).toEqual(sampleOpeningGeojson);
-
-    // Mouse up: release back to activity
-    fireEvent.mouseUp(button);
-    expect(screen.getByRole('button', { name: /hold to show opening spatial/i })).toBeInTheDocument();
-
-    geoJsonLayer = screen.getByTestId('geojson-layer');
-    expect(JSON.parse(geoJsonLayer.getAttribute('data-style') || '{}')).toEqual(
-      expect.objectContaining({ fillColor: activityStyle.fillColor })
-    );
-    expect(JSON.parse(geoJsonLayer.getAttribute('data-geojson') || '{}')).toEqual(sampleActivityGeojson);
-  });
-
-  it('restores activity on mouse leave', () => {
-    render(
-      <MapPreview
-        geojson={sampleActivityGeojson}
-        openingGeojson={sampleOpeningGeojson}
-        mapType="activity"
-      />
-    );
-
-    const button = screen.getByRole('button', { name: /hold to show opening spatial/i });
-    fireEvent.mouseDown(button);
-    expect(screen.getByRole('button', { name: /showing opening spatial/i })).toBeInTheDocument();
-
-    fireEvent.mouseLeave(button);
-    expect(screen.getByRole('button', { name: /hold to show opening spatial/i })).toBeInTheDocument();
-  });
-
-  it('handles touch events', () => {
-    render(
-      <MapPreview
-        geojson={sampleActivityGeojson}
-        openingGeojson={sampleOpeningGeojson}
-        mapType="activity"
-      />
-    );
-
-    const button = screen.getByRole('button', { name: /hold to show opening spatial/i });
-    fireEvent.touchStart(button);
-    expect(screen.getByRole('button', { name: /showing opening spatial/i })).toBeInTheDocument();
-
-    fireEvent.touchEnd(button);
-    expect(screen.getByRole('button', { name: /hold to show opening spatial/i })).toBeInTheDocument();
-
-    fireEvent.touchStart(button);
-    expect(screen.getByRole('button', { name: /showing opening spatial/i })).toBeInTheDocument();
-
-    fireEvent.touchCancel(button);
-    expect(screen.getByRole('button', { name: /hold to show opening spatial/i })).toBeInTheDocument();
-  });
-
-  it('handles keyboard space and enter press and release', () => {
-    render(
-      <MapPreview
-        geojson={sampleActivityGeojson}
-        openingGeojson={sampleOpeningGeojson}
-        mapType="activity"
-      />
-    );
-
-    const button = screen.getByRole('button', { name: /hold to show opening spatial/i });
-    fireEvent.keyDown(button, { key: ' ' });
-    expect(screen.getByRole('button', { name: /showing opening spatial/i })).toBeInTheDocument();
-
-    fireEvent.keyUp(button, { key: ' ' });
-    expect(screen.getByRole('button', { name: /hold to show opening spatial/i })).toBeInTheDocument();
-
-    fireEvent.keyDown(button, { key: 'Enter' });
-    expect(screen.getByRole('button', { name: /showing opening spatial/i })).toBeInTheDocument();
-
-    fireEvent.blur(button);
-    expect(screen.getByRole('button', { name: /hold to show opening spatial/i })).toBeInTheDocument();
+    expect(screen.queryByTestId('layers-control')).not.toBeInTheDocument();
+    expect(screen.getAllByTestId('geojson-layer')).toHaveLength(1);
   });
 
   it('always fits bounds on initial display even when already inside the viewport', () => {
@@ -264,23 +184,6 @@ describe('MapPreview', () => {
     mockContains.mockReturnValue(true);
 
     render(<MapPreview geojson={sampleActivityGeojson} mapType="activity" />);
-
-    expect(mockFitBounds).toHaveBeenCalledTimes(1);
-  });
-
-  it('does not refit when toggling the hold button', () => {
-    mockFitBounds.mockClear();
-
-    render(
-      <MapPreview
-        geojson={sampleActivityGeojson}
-        openingGeojson={sampleOpeningGeojson}
-        mapType="activity"
-      />
-    );
-    const button = screen.getByRole('button', { name: /hold to show opening spatial/i });
-    fireEvent.mouseDown(button);
-    fireEvent.mouseUp(button);
 
     expect(mockFitBounds).toHaveBeenCalledTimes(1);
   });

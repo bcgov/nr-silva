@@ -356,6 +356,11 @@ ul.default-tab-accordion {
   .#{vars.$bcgov-prefix}--modal-content {
     padding-bottom: 1rem;
   }
+
+  // Carbon fades the bottom of scrollable content, which hides in-content buttons and open dropdowns.
+  .#{vars.$bcgov-prefix}--modal-scroll-content {
+    mask-image: none;
+  }
 }
 
 .default-bullet-list {

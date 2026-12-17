@@ -27,8 +27,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
@@ -102,14 +100,14 @@ class ActivityEndpointCreateIntegrationTest extends AbstractTestContainerIntegra
   void create_withFile_returnsCreated() throws Exception {
     mockMvc
         .perform(
-            create(OPENING_ID, data("HC", "[\"BCP\",\"BCT\"]"))
+            create(OPENING_ID, data("FE", "[\"BCP\",\"BCT\"]"))
                 .file(spatialFile())
                 .with(csrf().asHeader()))
         .andExpect(status().isCreated())
         .andExpect(jsonPath("$.activityId").isNumber())
         .andExpect(jsonPath("$.openingId").value(OPENING_ID))
         .andExpect(jsonPath("$.status").value("PLANNED"))
-        .andExpect(jsonPath("$.baseCode").value("HC"));
+        .andExpect(jsonPath("$.baseCode").value("FE"));
 
     verify(virusScanService)
         .scanOrThrow(
@@ -155,7 +153,7 @@ class ActivityEndpointCreateIntegrationTest extends AbstractTestContainerIntegra
   @DisplayName("Returns not found when the opening does not exist")
   void create_unknownOpening_returnsNotFound() throws Exception {
     mockMvc
-        .perform(create(-1L, data("HC", "[\"BCP\"]")).with(csrf().asHeader()))
+        .perform(create(-1L, data("FE", "[\"BCP\"]")).with(csrf().asHeader()))
         .andExpect(status().isNotFound());
   }
 
@@ -166,7 +164,7 @@ class ActivityEndpointCreateIntegrationTest extends AbstractTestContainerIntegra
     int before = activityCount();
 
     mockMvc
-        .perform(create(OPENING_ID, data("HC", "[\"BCP\"]")).with(csrf().asHeader()))
+        .perform(create(OPENING_ID, data("FE", "[\"BCP\"]")).with(csrf().asHeader()))
         .andExpect(status().isForbidden())
         .andExpect(jsonPath("$.detail").value("Not authorised for this opening"));
 
@@ -193,7 +191,7 @@ class ActivityEndpointCreateIntegrationTest extends AbstractTestContainerIntegra
                         "data",
                         "",
                         MediaType.APPLICATION_JSON_VALUE,
-                        data("HC", "[\"BCP\"]").getBytes()))
+                        data("FE", "[\"BCP\"]").getBytes()))
                 .with(csrf().asHeader()))
         .andExpect(status().isBadRequest());
   }
@@ -207,28 +205,6 @@ class ActivityEndpointCreateIntegrationTest extends AbstractTestContainerIntegra
         .andExpect(jsonPath("$.detail").value(containsString("Invalid JSON in 'data'")));
   }
 
-  @ParameterizedTest
-  @CsvSource({
-    "targetPreparedSpots,12.9",
-    "targetPreparedSpots,-0.5",
-    "surveyPlannedNumPlots,5.5",
-    "surveyActualNumPlots,5.5",
-    "surveyMinPlotsPerStratum,2.5"
-  })
-  @DisplayName("Rejects a fractional value for a whole-number field instead of truncating it")
-  void create_fractionalWholeNumber_returnsBadRequest(String field, String value)
-      throws Exception {
-    int before = activityCount();
-    String json = data("SU", "[\"BCP\"]").replaceFirst("\\}\\s*$", ",\"" + field + "\":" + value + "}");
-
-    mockMvc
-        .perform(create(OPENING_ID, json).with(csrf().asHeader()))
-        .andExpect(status().isBadRequest())
-        .andExpect(jsonPath("$.detail").value(containsString("Invalid JSON in 'data'")));
-
-    assertThat(activityCount()).isEqualTo(before);
-  }
-
   @Test
   @DisplayName("Rejects an infected file with 422 and saves nothing")
   void create_infectedFile_returnsUnprocessable() throws Exception {
@@ -239,7 +215,7 @@ class ActivityEndpointCreateIntegrationTest extends AbstractTestContainerIntegra
 
     mockMvc
         .perform(
-            create(OPENING_ID, data("HC", "[\"BCP\"]"))
+            create(OPENING_ID, data("FE", "[\"BCP\"]"))
                 .file(spatialFile())
                 .with(csrf().asHeader()))
         .andExpect(status().isUnprocessableEntity());
@@ -256,7 +232,7 @@ class ActivityEndpointCreateIntegrationTest extends AbstractTestContainerIntegra
 
     mockMvc
         .perform(
-            create(-1L, data("HC", "[\"BCP\"]")).file(spatialFile()).with(csrf().asHeader()))
+            create(-1L, data("FE", "[\"BCP\"]")).file(spatialFile()).with(csrf().asHeader()))
         .andExpect(status().isNotFound());
 
     verifyNoInteractions(virusScanService);
@@ -273,7 +249,7 @@ class ActivityEndpointCreateIntegrationTest extends AbstractTestContainerIntegra
             new byte[(int) SilvaPostgresConstants.MAX_SPATIAL_FILE_SIZE_BYTES + 1]);
 
     mockMvc
-        .perform(create(-1L, data("HC", "[\"BCP\"]")).file(oversized).with(csrf().asHeader()))
+        .perform(create(-1L, data("FE", "[\"BCP\"]")).file(oversized).with(csrf().asHeader()))
         .andExpect(status().isNotFound());
 
     verifyNoInteractions(virusScanService);
@@ -289,7 +265,7 @@ class ActivityEndpointCreateIntegrationTest extends AbstractTestContainerIntegra
 
     mockMvc
         .perform(
-            create(OPENING_ID, data("HC", "[\"BCP\"]"))
+            create(OPENING_ID, data("FE", "[\"BCP\"]"))
                 .file(spatialFile())
                 .with(csrf().asHeader()))
         .andExpect(status().isForbidden());
@@ -319,7 +295,7 @@ class ActivityEndpointCreateIntegrationTest extends AbstractTestContainerIntegra
 
     mockMvc
         .perform(
-            create(OPENING_ID, data("HC", "[\"BCP\"]")).file(bad).with(csrf().asHeader()))
+            create(OPENING_ID, data("FE", "[\"BCP\"]")).file(bad).with(csrf().asHeader()))
         .andExpect(status().isBadRequest());
 
     assertThat(activityCount()).isEqualTo(before);

@@ -1,7 +1,7 @@
 window.global ||= window;
 import React from "react";
 import "./index.css";
-import { ClassPrefix } from "@carbon/react";
+import { ClassPrefix, FeatureFlags } from "@carbon/react";
 import App from "./App";
 import { ThemePreference } from "./utils/ThemePreference";
 import { createRoot } from "react-dom/client";
@@ -28,18 +28,21 @@ if (container) {
   root.render(
     <React.StrictMode>
       <ClassPrefix prefix={CARBON_CLASS_PREFIX}>
-        <AuthProvider>
-          <QueryClientProvider client={queryClient}>
-            <ToastProvider>
-              <PreferenceProvider>
-                <ThemePreference>
-                  <App />
-                </ThemePreference>
-              </PreferenceProvider>
-            </ToastProvider>
-          </QueryClientProvider>
-        </AuthProvider>
+        {/* Popovers use fixed positioning so tooltips are not clipped by scrolling containers such as tables */}
+        <FeatureFlags enableV12DynamicFloatingStyles>
+          <AuthProvider>
+            <QueryClientProvider client={queryClient}>
+              <ToastProvider>
+                <PreferenceProvider>
+                  <ThemePreference>
+                    <App />
+                  </ThemePreference>
+                </PreferenceProvider>
+              </ToastProvider>
+            </QueryClientProvider>
+          </AuthProvider>
+        </FeatureFlags>
       </ClassPrefix>
-    </React.StrictMode>
+    </React.StrictMode>,
   );
 }

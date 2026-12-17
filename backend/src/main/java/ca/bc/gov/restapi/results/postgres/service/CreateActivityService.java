@@ -5,6 +5,7 @@ import ca.bc.gov.restapi.results.common.security.LoggedUserHelper;
 import ca.bc.gov.restapi.results.common.util.DateUtil;
 import ca.bc.gov.restapi.results.postgres.dto.CreateActivityRequestDto;
 import ca.bc.gov.restapi.results.postgres.dto.CreateActivityResponseDto;
+import ca.bc.gov.restapi.results.postgres.entity.CutBlockOpenAdminEntity;
 import ca.bc.gov.restapi.results.postgres.entity.activity.ActivityTreatmentUnitEntity;
 import ca.bc.gov.restapi.results.postgres.entity.activity.ActivityTuCommentLinkEntity;
 import ca.bc.gov.restapi.results.postgres.entity.activity.ActivityTuFundSrceEntity;
@@ -16,6 +17,7 @@ import ca.bc.gov.restapi.results.postgres.repository.ActivityTreatmentUnitPostgr
 import ca.bc.gov.restapi.results.postgres.repository.ActivityTuCommentLinkPostgresRepository;
 import ca.bc.gov.restapi.results.postgres.repository.ActivityTuFundSrcePostgresRepository;
 import ca.bc.gov.restapi.results.postgres.repository.ActivityTuObjectivePostgresRepository;
+import ca.bc.gov.restapi.results.postgres.repository.CutBlockOpenAdminPostgresRepository;
 import ca.bc.gov.restapi.results.postgres.repository.OpeningPostgresRepository;
 import ca.bc.gov.restapi.results.postgres.repository.SilvicultureCommentPostgresRepository;
 import ca.bc.gov.restapi.results.postgres.security.OperationAccessPolicy;
@@ -51,6 +53,7 @@ public class CreateActivityService {
   private final SilvicultureCommentPostgresRepository commentRepository;
   private final ActivityTuCommentLinkPostgresRepository commentLinkRepository;
   private final OpeningPostgresRepository openingRepository;
+  private final CutBlockOpenAdminPostgresRepository cboaRepository;
   private final OperationAccessPolicy accessPolicy;
   private final LoggedUserHelper loggedUserHelper;
 
@@ -101,7 +104,7 @@ public class CreateActivityService {
         openingRepository
             .findByIdForUpdate(openingId)
             .orElseThrow(() -> new NotFoundGenericException("Opening"));
-    validationService.validate(dto);
+    validationService.validate(dto, openingGrossArea(opening));
     var geometry =
         fileBytes == null ? null : geometryService.process(openingId, fileName, fileBytes);
     String userId = loggedUserHelper.getAuditUserId();
@@ -119,6 +122,17 @@ public class CreateActivityService {
     touchOpening(opening, userId, now);
 
     return new CreateActivityResponseDto(activityId, opening.getId(), dto.status(), dto.baseCode());
+  }
+
+  // Same resolution as the opening details: the opening's own value, else the prime cut block's
+  private BigDecimal openingGrossArea(OpeningEntity opening) {
+    if (opening.getOpeningGrossArea() != null) {
+      return opening.getOpeningGrossArea();
+    }
+    return cboaRepository
+        .findFirstByOpeningIdAndOpeningPrimeLicenceInd(opening.getId(), "Y")
+        .map(CutBlockOpenAdminEntity::getOpeningGrossArea)
+        .orElse(null);
   }
 
   private ActivityTreatmentUnitEntity buildActivity(
@@ -149,12 +163,7 @@ public class CreateActivityService {
             .updateTimestamp(now)
             .revisionCount(1);
 
-    activity.targetPreparedSpots(dto.targetPreparedSpots());
-    activity.surveyMinPlotsPerStratum(dto.surveyMinPlotsPerStratum());
-    activity.surveyPlannedNumPlots(dto.surveyPlannedNumPlots());
-
     if (dto.status() == ActivityStatus.COMPLETED) {
-      activity.surveyActualNumPlots(dto.surveyActualNumPlots());
       activity
           .silvTechniqueCode(dto.techniqueCode())
           .silvMethodCode(dto.methodCode())
