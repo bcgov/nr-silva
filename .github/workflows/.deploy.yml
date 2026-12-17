@@ -80,16 +80,16 @@ jobs:
         run: |
           if [ "${{ github.event_name }}" = "pull_request" ]; then
             if [ -n "${{ inputs.fam_route }}" ]; then
-              echo "route=${{ inputs.fam_route }}" >> $GITHUB_OUTPUT
+              echo "route=${{ inputs.fam_route }}" >> "$GITHUB_OUTPUT"
             else
               echo "FAM route is required for pull request deployments but was not provided."
               exit 1
             fi
           else
             if [ -n "${{ inputs.fam_route }}" ]; then
-              echo "route=${{ inputs.fam_route }}" >> $GITHUB_OUTPUT
+              echo "route=${{ inputs.fam_route }}" >> "$GITHUB_OUTPUT"
             else
-              echo "route=${{ inputs.target }}" >> $GITHUB_OUTPUT
+              echo "route=${{ inputs.target }}" >> "$GITHUB_OUTPUT"
             fi
           fi
 
@@ -98,9 +98,9 @@ jobs:
         run: |
           # If not set, use default routes
           if [ -n "${{ inputs.allowed_origins }}" ]; then
-            echo "allowed_origins=${{ inputs.allowed_origins }}" >> $GITHUB_OUTPUT
+            echo "allowed_origins=${{ inputs.allowed_origins }}" >> "$GITHUB_OUTPUT"
           else
-            echo "allowed_origins=https://${{ github.event.repository.name }}-${{ inputs.fam_route }}-frontend.apps.silver.devops.gov.bc.ca" >> $GITHUB_OUTPUT
+            echo "allowed_origins=https://${{ github.event.repository.name }}-${{ inputs.fam_route }}-frontend.apps.silver.devops.gov.bc.ca" >> "$GITHUB_OUTPUT"
           fi
 
       - name: OpenShift Init
