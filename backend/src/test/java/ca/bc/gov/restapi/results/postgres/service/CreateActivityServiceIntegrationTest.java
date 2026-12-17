@@ -727,7 +727,7 @@ class CreateActivityServiceIntegrationTest extends AbstractTestContainerIntegrat
   }
 
   @Test
-  @DisplayName("Saves a Planting activity with its units, stocks and the combined unit maps")
+  @DisplayName("Saves a Planting activity with its units, stocks and the union of the unit maps")
   void createActivity_planting_savesUnitsStocksAndGeometry() {
     CreateActivityRequestDto request =
         planting(
@@ -797,11 +797,12 @@ class CreateActivityServiceIntegrationTest extends AbstractTestContainerIntegrat
 
     Map<String, Object> geometry =
         jdbcTemplate.queryForMap(
-            "SELECT ST_GeometryType(geometry) AS type, ST_NumGeometries(geometry) AS parts, "
+            "SELECT ST_GeometryType(geometry) AS type, ST_IsValid(geometry) AS valid, "
                 + "feature_area FROM silva.activity_treatment_geometry "
                 + "WHERE activity_treatment_unit_id = ?",
             id);
-    assertThat(geometry).containsEntry("type", "ST_MultiPolygon").containsEntry("parts", 2);
+    // The two touching unit maps are dissolved into one valid polygon
+    assertThat(geometry).containsEntry("type", "ST_Polygon").containsEntry("valid", true);
     assertThat((BigDecimal) geometry.get("feature_area"))
         .isCloseTo(new BigDecimal("2.0"), within(new BigDecimal("0.1")));
   }

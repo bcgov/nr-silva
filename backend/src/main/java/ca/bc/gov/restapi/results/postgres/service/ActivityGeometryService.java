@@ -18,12 +18,10 @@ import java.util.SortedMap;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.locationtech.jts.geom.Geometry;
-import org.locationtech.jts.geom.GeometryFactory;
-import org.locationtech.jts.geom.MultiPolygon;
-import org.locationtech.jts.geom.Polygon;
 import org.locationtech.jts.geom.TopologyException;
 import org.locationtech.jts.operation.distance.IndexedFacetDistance;
 import org.locationtech.jts.io.geojson.GeoJsonReader;
+import org.locationtech.jts.operation.union.UnaryUnionOp;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -68,12 +66,12 @@ public class ActivityGeometryService {
   /**
    * Business rule: the planting units of an activity must not overlap; touching is allowed and a
    * tolerance applies, see {@link SilvaPostgresConstants#PLANTING_UNIT_OVERLAP_TOLERANCE_METERS}.
-   * The activity geometry is then a MultiPolygon of every unit polygon, not dissolved, so the
-   * boundaries between units are kept.
+   * The activity geometry is then the union of the unit polygons; the boundary of each unit is kept
+   * with the unit.
    *
    * @param unitGeometries the geometry of each planting unit that has a map, by unit position; not
    *     empty
-   * @return the activity geometry, with the total area and perimeter of the units
+   * @return the activity geometry, with the area and perimeter of the union
    * @throws ResponseStatusException with status 400 listing every pair of overlapping units
    */
   public ProcessedGeometry combinePlantingUnits(
@@ -102,17 +100,11 @@ public class ActivityGeometryService {
       throw new ResponseStatusException(HttpStatus.BAD_REQUEST, String.join(", ", errors));
     }
 
-    List<Polygon> polygons = new ArrayList<>();
-    for (ProcessedGeometry unit : unitGeometries.values()) {
-      Geometry geometry = unit.geometry();
-      for (int part = 0; part < geometry.getNumGeometries(); part++) {
-        if (geometry.getGeometryN(part) instanceof Polygon polygon) {
-          polygons.add(polygon);
-        }
-      }
-    }
-    GeometryFactory factory = unitGeometries.get(units.get(0)).geometry().getFactory();
-    MultiPolygon combined = factory.createMultiPolygon(polygons.toArray(Polygon[]::new));
+    // A MultiPolygon whose parts share an edge is invalid, so the units are dissolved; each unit
+    // keeps its own boundary in planting_unit
+    Geometry combined =
+        UnaryUnionOp.union(
+            unitGeometries.values().stream().map(ProcessedGeometry::geometry).toList());
     combined.setSRID(GeometryReprojectionUtils.SRID_3005);
     return measure(combined);
   }

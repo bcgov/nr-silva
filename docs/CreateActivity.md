@@ -368,8 +368,8 @@ Instead, a map can be uploaded separately for each Planting Unit.
 When the Planting activity is saved:
 
 1. Each Planting Unit's map is saved with the unit (`silva.planting_unit.geometry`).
-2. Silva combines the Planting Unit polygons into a single MultiPolygon. The polygons are not dissolved, so the boundaries between units remain visible.
-3. The combined MultiPolygon is saved as the activity-level spatial data, with the total area and perimeter of the units. When no Planting Unit has a map, the activity has no spatial data.
+2. Silva dissolves the Planting Unit polygons into their union. A MultiPolygon whose parts share an edge is not a valid geometry, so the units cannot be kept as separate parts of the activity geometry; the boundary of each unit stays with the unit.
+3. The union is saved as the activity-level spatial data, with its area and perimeter. When no Planting Unit has a map, the activity has no spatial data.
 
 ### 11.1 Storage
 

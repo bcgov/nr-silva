@@ -177,8 +177,8 @@ class ActivityGeometryServiceProcessTest {
   }
 
   @Test
-  @DisplayName("Combines touching planting units into one MultiPolygon with their total area")
-  void combinePlantingUnits_touching_returnsMultiPolygonOfEveryPart() throws ParseException {
+  @DisplayName("Dissolves touching planting units into one valid geometry")
+  void combinePlantingUnits_touching_returnsValidUnion() throws ParseException {
     SortedMap<Integer, ProcessedGeometry> units =
         units(
             "POLYGON((0 0, 100 0, 100 100, 0 100, 0 0))",
@@ -188,11 +188,13 @@ class ActivityGeometryServiceProcessTest {
 
     ProcessedGeometry combined = service.combinePlantingUnits(units);
 
+    // The two touching squares become one 200 m x 100 m part; the separate square stays apart
+    assertThat(combined.geometry().isValid()).isTrue();
     assertThat(combined.geometry()).isInstanceOf(MultiPolygon.class);
-    assertThat(combined.geometry().getNumGeometries()).isEqualTo(3);
+    assertThat(combined.geometry().getNumGeometries()).isEqualTo(2);
     assertThat(combined.geometry().getSRID()).isEqualTo(3005);
     assertThat(combined.area()).isEqualByComparingTo("3.0000").hasScaleOf(4);
-    assertThat(combined.perimeter()).isEqualByComparingTo("1200.0000");
+    assertThat(combined.perimeter()).isEqualByComparingTo("1000.0000");
   }
 
   @Test
@@ -203,7 +205,10 @@ class ActivityGeometryServiceProcessTest {
             "POLYGON((0 0, 100 0, 100 100, 0 100, 0 0))",
             "POLYGON((99 0, 199 0, 199 100, 99 100, 99 0))");
 
-    assertThat(service.combinePlantingUnits(units).geometry().getNumGeometries()).isEqualTo(2);
+    Geometry combined = service.combinePlantingUnits(units).geometry();
+
+    assertThat(combined.isValid()).isTrue();
+    assertThat(combined.getNumGeometries()).isEqualTo(1);
   }
 
   @Test
