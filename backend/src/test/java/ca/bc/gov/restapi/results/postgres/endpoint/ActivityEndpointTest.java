@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.AdditionalMatchers.aryEq;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
@@ -23,14 +24,17 @@ import ca.bc.gov.restapi.results.postgres.enums.ActivityStatus;
 import ca.bc.gov.restapi.results.postgres.service.ActivityBaseOptionsService;
 import ca.bc.gov.restapi.results.postgres.service.ActivitySpatialUploadService;
 import ca.bc.gov.restapi.results.postgres.service.CreateActivityService;
+import ca.bc.gov.restapi.results.postgres.service.CreateActivityService.SpatialUpload;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.io.IOException;
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.List;
 import java.util.function.Supplier;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InOrder;
@@ -44,6 +48,7 @@ import org.springframework.web.server.ResponseStatusException;
 class ActivityEndpointTest {
 
   private static final byte[] FILE_BYTES = {1, 2, 3};
+  private static final byte[] UNIT_FILE_BYTES = {4, 5};
   private static final Long OPENING_ID = 7L;
   private static final String DATA =
       """
@@ -179,38 +184,76 @@ class ActivityEndpointTest {
     verify(virusScanService).scanOrThrow(aryEq(FILE_BYTES), eq("activity.geojson"));
   }
 
+  private SpatialUpload activityUploadPassedToService() {
+    ArgumentCaptor<SpatialUpload> upload = ArgumentCaptor.forClass(SpatialUpload.class);
+    verify(createActivityService)
+        .createActivity(
+            eq(OPENING_ID), any(CreateActivityRequestDto.class), upload.capture(), eq(List.of()));
+    return upload.getValue();
+  }
+
+  private void verifyCreatedWithoutFiles() {
+    verify(createActivityService)
+        .createActivity(
+            eq(OPENING_ID), any(CreateActivityRequestDto.class), isNull(), eq(List.of()));
+  }
+
   @Test
-  @SuppressWarnings("unchecked")
   void createHandsTheServiceAReaderThatScansTheFile() {
     MockMultipartFile file = new MockMultipartFile("file", "activity.geojson", null, FILE_BYTES);
     CreateActivityResponseDto expected =
         new CreateActivityResponseDto(10L, 1L, ActivityStatus.PLANNED, "HC");
     when(createActivityService.createActivity(
-            eq(OPENING_ID), any(CreateActivityRequestDto.class), eq("activity.geojson"), any()))
+            eq(OPENING_ID),
+            any(CreateActivityRequestDto.class),
+            any(SpatialUpload.class),
+            eq(List.of())))
         .thenReturn(expected);
 
-    assertThat(endpoint.createActivity(OPENING_ID, DATA, file)).isSameAs(expected);
+    assertThat(endpoint.createActivity(OPENING_ID, DATA, file, null)).isSameAs(expected);
 
-    ArgumentCaptor<Supplier<byte[]>> reader = ArgumentCaptor.forClass(Supplier.class);
-    verify(createActivityService)
-        .createActivity(
-            eq(OPENING_ID), any(CreateActivityRequestDto.class), eq("activity.geojson"),
-            reader.capture());
+    SpatialUpload upload = activityUploadPassedToService();
     // The file is not scanned by the endpoint; the service decides when to read it
     verifyNoInteractions(virusScanService);
-    assertThat(reader.getValue().get()).containsExactly(FILE_BYTES);
+    assertThat(upload.fileName()).isEqualTo("activity.geojson");
+    assertThat(upload.reader().get()).containsExactly(FILE_BYTES);
     verify(virusScanService).scanOrThrow(aryEq(FILE_BYTES), eq("activity.geojson"));
+  }
+
+  @Test
+  @SuppressWarnings("unchecked")
+  void createHandsTheServiceTheUnitFilesByPosition() {
+    MockMultipartFile first =
+        new MockMultipartFile("unitFiles", "unit-1.geojson", null, FILE_BYTES);
+    MockMultipartFile unselected = new MockMultipartFile("unitFiles", "", null, new byte[0]);
+    MockMultipartFile third =
+        new MockMultipartFile("unitFiles", "unit-3.geojson", null, UNIT_FILE_BYTES);
+
+    endpoint.createActivity(OPENING_ID, DATA, null, List.of(first, unselected, third));
+
+    ArgumentCaptor<List<SpatialUpload>> uploads = ArgumentCaptor.forClass(List.class);
+    verify(createActivityService)
+        .createActivity(
+            eq(OPENING_ID), any(CreateActivityRequestDto.class), isNull(), uploads.capture());
+    // An unselected part keeps its position, so units still reference the right file
+    assertThat(uploads.getValue()).hasSize(3).element(1).isNull();
+    verifyNoInteractions(virusScanService);
+    assertThat(uploads.getValue().get(0).fileName()).isEqualTo("unit-1.geojson");
+    assertThat(uploads.getValue().get(2).reader().get()).containsExactly(UNIT_FILE_BYTES);
+    verify(virusScanService).scanOrThrow(aryEq(UNIT_FILE_BYTES), eq("unit-3.geojson"));
   }
 
   @Test
   void createParsesTheRequestData() {
     MockMultipartFile file = new MockMultipartFile("file", "activity.geojson", null, FILE_BYTES);
 
-    endpoint.createActivity(OPENING_ID, DATA, file);
+    endpoint.createActivity(OPENING_ID, DATA, file, null);
 
     ArgumentCaptor<CreateActivityRequestDto> request =
         ArgumentCaptor.forClass(CreateActivityRequestDto.class);
-    verify(createActivityService).createActivity(eq(OPENING_ID), request.capture(), any(), any());
+    verify(createActivityService)
+        .createActivity(
+            eq(OPENING_ID), request.capture(), any(SpatialUpload.class), eq(List.of()));
     assertThat(request.getValue().status()).isEqualTo(ActivityStatus.PLANNED);
     assertThat(request.getValue().plannedDate()).isEqualTo(LocalDate.of(2999, 1, 1));
     assertThat(request.getValue().plannedArea()).isEqualByComparingTo("1.5");
@@ -220,10 +263,11 @@ class ActivityEndpointTest {
   void createWithoutFileSkipsTheScanner() {
     CreateActivityResponseDto expected =
         new CreateActivityResponseDto(10L, 1L, ActivityStatus.PLANNED, "HC");
-    when(createActivityService.createActivity(eq(OPENING_ID), any(CreateActivityRequestDto.class)))
+    when(createActivityService.createActivity(
+            eq(OPENING_ID), any(CreateActivityRequestDto.class), isNull(), eq(List.of())))
         .thenReturn(expected);
 
-    assertThat(endpoint.createActivity(OPENING_ID, DATA, null)).isSameAs(expected);
+    assertThat(endpoint.createActivity(OPENING_ID, DATA, null, null)).isSameAs(expected);
     verifyNoInteractions(virusScanService, uploadService);
   }
 
@@ -231,10 +275,9 @@ class ActivityEndpointTest {
   void createIgnoresAnUnselectedFilePart() {
     MockMultipartFile noFile = new MockMultipartFile("file", "", null, new byte[0]);
 
-    endpoint.createActivity(OPENING_ID, DATA, noFile);
+    endpoint.createActivity(OPENING_ID, DATA, noFile, null);
 
-    verify(createActivityService)
-        .createActivity(eq(OPENING_ID), any(CreateActivityRequestDto.class));
+    verifyCreatedWithoutFiles();
     verifyNoInteractions(virusScanService);
   }
 
@@ -242,10 +285,9 @@ class ActivityEndpointTest {
   void createIgnoresAnEmptyNamedFilePart() {
     MockMultipartFile empty = new MockMultipartFile("file", "activity.geojson", null, new byte[0]);
 
-    endpoint.createActivity(OPENING_ID, DATA, empty);
+    endpoint.createActivity(OPENING_ID, DATA, empty, null);
 
-    verify(createActivityService)
-        .createActivity(eq(OPENING_ID), any(CreateActivityRequestDto.class));
+    verifyCreatedWithoutFiles();
     verifyNoInteractions(virusScanService, uploadService);
   }
 
@@ -253,7 +295,7 @@ class ActivityEndpointTest {
   void createRejectsInvalidJsonBeforeAnythingElse() {
     MockMultipartFile file = new MockMultipartFile("file", "activity.geojson", null, FILE_BYTES);
 
-    assertThatThrownBy(() -> endpoint.createActivity(OPENING_ID, "{not json", file))
+    assertThatThrownBy(() -> endpoint.createActivity(OPENING_ID, "{not json", file, null))
         .isInstanceOfSatisfying(
             ResponseStatusException.class,
             e -> {
@@ -263,11 +305,33 @@ class ActivityEndpointTest {
     verifyNoInteractions(virusScanService, createActivityService);
   }
 
+  @ParameterizedTest
+  @CsvSource({"100.9, 0", "100, 0.9"})
+  void createRejectsFractionalWholeNumbers(String numberPlanted, String fileIndex) {
+    String data =
+        """
+        {"status":"PLANNED","baseCode":"PL","fundingSourceCodes":["BCP"],
+         "plannedDate":"2999-01-01","plannedArea":1.5,
+         "plantingUnits":[{"plantedArea":1.0,"fileIndex":%s,"stocks":[
+           {"method":"SEEDLOT","seedlotNumber":"63155","numberPlanted":%s}]}]}
+        """
+            .formatted(fileIndex, numberPlanted);
+
+    assertThatThrownBy(() -> endpoint.createActivity(OPENING_ID, data, null, null))
+        .isInstanceOfSatisfying(
+            ResponseStatusException.class,
+            e -> {
+              assertThat(e.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+              assertThat(e.getReason()).startsWith("Invalid JSON in 'data'");
+            });
+    verifyNoInteractions(createActivityService);
+  }
+
   @Test
   void createRejectsAnUnknownStatus() {
     String data = DATA.replace("PLANNED", "DONE");
 
-    assertThatThrownBy(() -> endpoint.createActivity(OPENING_ID, data, null))
+    assertThatThrownBy(() -> endpoint.createActivity(OPENING_ID, data, null, null))
         .isInstanceOfSatisfying(
             ResponseStatusException.class,
             e -> assertThat(e.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST));
@@ -275,7 +339,6 @@ class ActivityEndpointTest {
   }
 
   @Test
-  @SuppressWarnings("unchecked")
   void createReaderFailsWhenTheScannerRejectsTheFile() {
     MockMultipartFile file = new MockMultipartFile("file", "activity.geojson", null, FILE_BYTES);
     VirusDetectedException failure = new VirusDetectedException("Virus detected: Eicar");
@@ -283,32 +346,23 @@ class ActivityEndpointTest {
         .when(virusScanService)
         .scanOrThrow(aryEq(FILE_BYTES), eq("activity.geojson"));
 
-    endpoint.createActivity(OPENING_ID, DATA, file);
+    endpoint.createActivity(OPENING_ID, DATA, file, null);
 
-    ArgumentCaptor<Supplier<byte[]>> reader = ArgumentCaptor.forClass(Supplier.class);
-    verify(createActivityService)
-        .createActivity(
-            eq(OPENING_ID), any(CreateActivityRequestDto.class), eq("activity.geojson"),
-            reader.capture());
-    assertThatThrownBy(() -> reader.getValue().get()).isSameAs(failure);
+    Supplier<byte[]> reader = activityUploadPassedToService().reader();
+    assertThatThrownBy(reader::get).isSameAs(failure);
   }
 
   @Test
-  @SuppressWarnings("unchecked")
   void createReaderRejectsAnOversizedFileBeforeReadingOrScanning() throws IOException {
     MultipartFile file = mock(MultipartFile.class);
     when(file.isEmpty()).thenReturn(false);
     when(file.getOriginalFilename()).thenReturn("activity.geojson");
     when(file.getSize()).thenReturn(SilvaPostgresConstants.MAX_SPATIAL_FILE_SIZE_BYTES + 1L);
 
-    endpoint.createActivity(OPENING_ID, DATA, file);
+    endpoint.createActivity(OPENING_ID, DATA, file, null);
 
-    ArgumentCaptor<Supplier<byte[]>> reader = ArgumentCaptor.forClass(Supplier.class);
-    verify(createActivityService)
-        .createActivity(
-            eq(OPENING_ID), any(CreateActivityRequestDto.class), eq("activity.geojson"),
-            reader.capture());
-    assertThatThrownBy(() -> reader.getValue().get())
+    Supplier<byte[]> reader = activityUploadPassedToService().reader();
+    assertThatThrownBy(reader::get)
         .isInstanceOfSatisfying(
             ResponseStatusException.class,
             e -> assertThat(e.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST));

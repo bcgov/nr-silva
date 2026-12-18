@@ -9,12 +9,15 @@ import static org.mockito.Mockito.when;
 import ca.bc.gov.restapi.results.common.entity.GenericCodeEntity;
 import ca.bc.gov.restapi.results.common.util.DateUtil;
 import ca.bc.gov.restapi.results.postgres.dto.CreateActivityRequestDto;
+import ca.bc.gov.restapi.results.postgres.dto.CreatePlantingStockDto;
+import ca.bc.gov.restapi.results.postgres.dto.CreatePlantingUnitDto;
 import ca.bc.gov.restapi.results.postgres.entity.code.SilvBaseCodePostgresEntity;
 import ca.bc.gov.restapi.results.postgres.entity.code.SilvFundSrceCodePostgresEntity;
 import ca.bc.gov.restapi.results.postgres.entity.code.SilvMethodCodePostgresEntity;
 import ca.bc.gov.restapi.results.postgres.entity.code.SilvObjectiveCodePostgresEntity;
 import ca.bc.gov.restapi.results.postgres.entity.code.SilvTechniqueCodePostgresEntity;
 import ca.bc.gov.restapi.results.postgres.enums.ActivityStatus;
+import ca.bc.gov.restapi.results.postgres.enums.PlantingStockIdentificationMethod;
 import ca.bc.gov.restapi.results.postgres.repository.ActivityCodeXrefPostgresRepository;
 import ca.bc.gov.restapi.results.postgres.repository.SilvBaseCodePostgresRepository;
 import ca.bc.gov.restapi.results.postgres.repository.SilvFundSrceCodePostgresRepository;
@@ -25,12 +28,15 @@ import jakarta.validation.Validation;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Set;
 import java.util.function.Function;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
@@ -50,6 +56,7 @@ class CreateActivityValidationServiceTest {
   @Mock private SilvObjectiveCodePostgresRepository objectiveCodeRepository;
   @Mock private SilvFundSrceCodePostgresRepository fundSrceCodeRepository;
   @Mock private ActivityCodeXrefPostgresRepository xrefRepository;
+  @Mock private PlantingLotService plantingLotService;
 
   private CreateActivityValidationService service;
 
@@ -67,7 +74,10 @@ class CreateActivityValidationServiceTest {
     LocalDate completionDate = null;
     BigDecimal treatedArea = null;
     BigDecimal actualCost = null;
+    List<CreatePlantingUnitDto> plantingUnits = null;
     BigDecimal openingGrossArea = null;
+    boolean activityFile = false;
+    Set<Integer> unitFileIndexes = Set.of();
 
     CreateActivityRequestDto build() {
       return new CreateActivityRequestDto(
@@ -85,7 +95,8 @@ class CreateActivityValidationServiceTest {
           plannedCost,
           completionDate,
           treatedArea,
-          actualCost);
+          actualCost,
+          plantingUnits);
     }
   }
 
@@ -114,7 +125,8 @@ class CreateActivityValidationServiceTest {
             methodCodeRepository,
             objectiveCodeRepository,
             fundSrceCodeRepository,
-            xrefRepository);
+            xrefRepository,
+            new PlantingValidationService(plantingLotService));
 
     when(baseCodeRepository.findAllById(any()))
         .thenAnswer(
@@ -159,14 +171,26 @@ class CreateActivityValidationServiceTest {
     CreateActivityRequestDto dto = request.build();
     ResponseStatusException exception =
         org.junit.jupiter.api.Assertions.assertThrows(
-            ResponseStatusException.class, () -> service.validate(dto, request.openingGrossArea));
+            ResponseStatusException.class,
+            () ->
+                service.validate(
+                    dto,
+                    request.openingGrossArea,
+                    request.activityFile,
+                    request.unitFileIndexes));
     assertThat(exception.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
     return exception.getReason();
   }
 
   private void assertValid(Request request) {
     CreateActivityRequestDto dto = request.build();
-    assertThatCode(() -> service.validate(dto, request.openingGrossArea))
+    assertThatCode(
+            () ->
+                service.validate(
+                    dto,
+                    request.openingGrossArea,
+                    request.activityFile,
+                    request.unitFileIndexes))
         .doesNotThrowAnyException();
   }
 
@@ -358,7 +382,7 @@ class CreateActivityValidationServiceTest {
   @Test
   @DisplayName("Rejects non-basic and unknown base codes")
   void validate_nonBasicBase_rejected() {
-    for (String base : List.of("PL", "DS", "DN", "ZZ")) {
+    for (String base : List.of("DS", "DN", "ZZ")) {
       Request request = new Request();
       request.baseCode = base;
       assertThat(errorOf(request)).contains("baseCode: must be one of");
@@ -477,5 +501,158 @@ class CreateActivityValidationServiceTest {
     assertThat(errorOf(request))
         .contains("objectiveCodes: duplicate values are not allowed")
         .contains("fundingSourceCodes: duplicate values are not allowed");
+  }
+
+  private static CreatePlantingStockDto stock(
+      PlantingStockIdentificationMethod method,
+      String seedlotNumber,
+      String requestId,
+      Long numberPlanted,
+      Long numberBeyondTransferLimit) {
+    return new CreatePlantingStockDto(
+        method, seedlotNumber, requestId, numberPlanted, numberBeyondTransferLimit);
+  }
+
+  private static CreatePlantingStockDto seedlotStock(long numberPlanted) {
+    return stock(PlantingStockIdentificationMethod.SEEDLOT, "63155", null, numberPlanted, null);
+  }
+
+  private static CreatePlantingUnitDto unit(Integer fileIndex, CreatePlantingStockDto... stocks) {
+    return new CreatePlantingUnitDto(new BigDecimal("1.0"), fileIndex, List.of(stocks));
+  }
+
+  private static Request planting(CreatePlantingUnitDto... units) {
+    Request request = new Request();
+    request.baseCode = "PL";
+    request.plantingUnits = List.of(units);
+    return request;
+  }
+
+  @Test
+  @DisplayName("Accepts a Planting activity with planting units, stocks and unit maps")
+  void validate_planting_passes() {
+    Request request =
+        planting(
+            unit(0, seedlotStock(500)),
+            unit(
+                null,
+                stock(
+                    PlantingStockIdentificationMethod.REQUEST_ID, null, "2010DCR0001", 10L, 10L)));
+    request.unitFileIndexes = Set.of(0);
+
+    assertValid(request);
+  }
+
+  @Test
+  @DisplayName("Requires at least one planting unit for a Planting activity")
+  void validate_plantingWithoutUnits_rejected() {
+    Request request = planting();
+
+    assertThat(errorOf(request)).contains("plantingUnits: must contain at least one planting unit");
+
+    request.plantingUnits = null;
+    assertThat(errorOf(request)).contains("plantingUnits: must contain at least one planting unit");
+  }
+
+  @ParameterizedTest
+  @CsvSource({"SE,", "CG,", ",LAYOT", ",BAGS", ",VEXAR"})
+  @DisplayName("Planting activities that plant no trees need no units, stocks or trees planted")
+  void validate_plantingWithoutTrees_unitsAndTreesOptional(String technique, String method) {
+    Request request = planting();
+    request.techniqueCode = technique;
+    request.methodCode = method;
+    assertValid(request);
+
+    request.plantingUnits = List.of(unit(null), unit(null, seedlotStock(0)));
+    assertValid(request);
+  }
+
+  @Test
+  @DisplayName("Requires at least one stock in each planting unit")
+  void validate_unitWithoutStocks_rejected() {
+    assertThat(errorOf(planting(unit(null, seedlotStock(10)), unit(null))))
+        .contains("plantingUnits[1].stocks: must contain at least one planting stock")
+        .doesNotContain("plantingUnits[0]");
+  }
+
+  @Test
+  @DisplayName("Checks the number planted and the lot fields of each stock")
+  void validate_stockRules_rejected() {
+    Request request =
+        planting(
+            unit(
+                null,
+                seedlotStock(0),
+                stock(PlantingStockIdentificationMethod.SEEDLOT, "63155", null, 100L, 101L),
+                stock(PlantingStockIdentificationMethod.SEEDLOT, " ", "2010DCR0001", 1L, null),
+                stock(PlantingStockIdentificationMethod.REQUEST_ID, "63155", null, 1L, null),
+                stock(PlantingStockIdentificationMethod.SEEDLOT, "63155", null, null, 5L)));
+
+    assertThat(errorOf(request))
+        .contains("plantingUnits[0].stocks[0].numberPlanted: must be greater than 0")
+        .contains(
+            "plantingUnits[0].stocks[1].numberBeyondTransferLimit: must not exceed the number"
+                + " planted")
+        .contains(
+            "plantingUnits[0].stocks[2].seedlotNumber: must not be blank when the method is"
+                + " SEEDLOT")
+        .contains("plantingUnits[0].stocks[2].requestId: not allowed when the method is SEEDLOT")
+        .contains(
+            "plantingUnits[0].stocks[3].seedlotNumber: not allowed when the method is REQUEST_ID")
+        .contains(
+            "plantingUnits[0].stocks[3].requestId: must not be blank when the method is"
+                + " REQUEST_ID")
+        .contains("plantingUnits[0].stocks[4].numberPlanted: must not be null")
+        .doesNotContain("stocks[4].numberBeyondTransferLimit");
+  }
+
+  @Test
+  @DisplayName("Rejects planting units and unit maps for other bases")
+  void validate_plantingPartsOnOtherBase_rejected() {
+    Request request = new Request();
+    request.plantingUnits = List.of(unit(0, seedlotStock(10)));
+    request.unitFileIndexes = Set.of(0);
+
+    assertThat(errorOf(request))
+        .contains("plantingUnits: only allowed when the base is PL")
+        .contains("unitFiles: only allowed when the base is PL");
+  }
+
+  @Test
+  @DisplayName("Rejects the activity spatial file for a Planting activity")
+  void validate_plantingWithActivityFile_rejected() {
+    Request request = planting(unit(null, seedlotStock(10)));
+    request.activityFile = true;
+
+    assertThat(errorOf(request))
+        .contains(
+            "file: not allowed when the base is PL, upload the map of each planting unit in"
+                + " unitFiles");
+  }
+
+  @Test
+  @DisplayName("Checks that each unit map is uploaded, used by one unit, and every map is used")
+  void validate_unitFileReferences_rejected() {
+    Request request =
+        planting(
+            unit(2, seedlotStock(10)), unit(0, seedlotStock(10)), unit(0, seedlotStock(10)));
+    request.unitFileIndexes = Set.of(0, 1);
+
+    assertThat(errorOf(request))
+        .contains("plantingUnits[0].fileIndex: no unit file was uploaded at index 2")
+        .contains("plantingUnits[2].fileIndex: unit file 0 is already used by plantingUnits[1]")
+        .contains("unitFiles[1]: is not used by any planting unit");
+  }
+
+  @Test
+  @DisplayName("Rejects a planting unit larger than the opening gross area")
+  void validate_unitAreaAboveGrossArea_rejected() {
+    Request request = planting(unit(null, seedlotStock(10)));
+    request.plannedArea = new BigDecimal("0.5");
+    request.openingGrossArea = new BigDecimal("0.5000");
+
+    assertThat(errorOf(request))
+        .isEqualTo(
+            "plantingUnits[0].plantedArea: must not exceed the opening gross area of 0.5 ha");
   }
 }
