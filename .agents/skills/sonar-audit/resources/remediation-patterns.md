@@ -83,23 +83,23 @@ void testProcessOpeningSuccess() {
 }
 ```
 
-### B. Frontend (Jest / Vitest / Playwright)
+### B. Frontend (Vitest / React Testing Library)
 
-#### ❌ Non-Compliant Pattern (Playwright E2E)
+#### ❌ Non-Compliant Pattern
 ```typescript
-test('should navigate to dashboard', async ({ page }) => {
-  await page.goto('/dashboard');
-  await page.click('#submit-button');
+it('should navigate to dashboard', async () => {
+  render(<Dashboard />);
+  await userEvent.click(screen.getByRole('button', { name: 'Submit' }));
   // Missing assertion!
 });
 ```
 
 #### ✅ Compliant Pattern
 ```typescript
-test('should navigate to dashboard', async ({ page }) => {
-  await page.goto('/dashboard');
-  await page.click('#submit-button');
-  await expect(page.locator('h1')).toHaveText('Dashboard Overview');
+it('should navigate to dashboard', async () => {
+  render(<Dashboard />);
+  await userEvent.click(screen.getByRole('button', { name: 'Submit' }));
+  expect(screen.getByRole('heading', { name: 'Dashboard Overview' })).toBeInTheDocument();
 });
 ```
 
