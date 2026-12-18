@@ -69,7 +69,6 @@ export default defineConfig(({ mode }) => {
       css: false,
       include: ['src/__test__/**/*.{test,spec}.{ts,tsx}'],
       exclude: [
-        'src/__e2e__/**/*',
         'src/module.d.ts',
         'src/react-app-env.d.ts',
         'src/reportWebVitals.ts',
@@ -82,7 +81,6 @@ export default defineConfig(({ mode }) => {
           'src/module.d.ts',
           'src/react-app-env.d.ts',
           'src/reportWebVitals.ts',
-          'src/__e2e__/**/*',
           'src/__test__/**/*'
         ]
       },

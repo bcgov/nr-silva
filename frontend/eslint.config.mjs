@@ -9,7 +9,6 @@ export default tseslint.config(
   {
     ignores: [
       '**/__test__/**',
-      '**/__e2e__/**',
       '**/assets/**',
       '**/*.scss',
       '**/*.css',
@@ -17,7 +16,6 @@ export default tseslint.config(
       'build/**',
       'dist/**',
       'coverage/**',
-      '.nyc_output/**',
       'node_modules/**',
       'src/services/OpenApi/**'
     ]
