@@ -13,7 +13,7 @@
 - SCSS with `@bcgov-nr/nr-theme` design tokens
 - IBM Carbon Design System components
 - TanStack Query (React Query) for data fetching & caching
-- Jest + React Testing Library for unit tests
+- Vitest + React Testing Library for unit tests
 - Docker on OpenShift via GitHub Actions
 
 ## Folder Structure
