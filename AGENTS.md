@@ -190,7 +190,7 @@ See `.github/actions` for specific workflow definitions.
 ## Testing Strategy
 
 - **Backend:** Unit tests, integration tests, API contract tests
-- **Frontend:** Unit tests (Jest), component tests, end-to-end tests (Playwright)
+- **Frontend:** Unit tests (Jest), component tests
 - **Coverage Target:** Minimum 85%, target >90% on new code
 - Both layers use meaningful tests focused on behavior, not line coverage
 

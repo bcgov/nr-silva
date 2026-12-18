@@ -8,7 +8,6 @@
 
 # testing
 /coverage
-/test-results
 
 # production
 /build
@@ -24,4 +23,3 @@ npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
 */.DS_Store
-src/__e2e__/auth/user.*.json

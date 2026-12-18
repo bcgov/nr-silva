@@ -14,7 +14,6 @@
 - IBM Carbon Design System components
 - TanStack Query (React Query) for data fetching & caching
 - Jest + React Testing Library for unit tests
-- Playwright for E2E tests
 - Docker on OpenShift via GitHub Actions
 
 ## Folder Structure
