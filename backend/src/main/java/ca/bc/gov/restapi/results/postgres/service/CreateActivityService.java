@@ -87,7 +87,28 @@ public class CreateActivityService {
    */
   public record SpatialUpload(String fileName, Supplier<byte[]> reader) {}
 
-  private record UploadedFile(String fileName, byte[] bytes) {}
+  // A class rather than a record: a record would compare the file content by reference (S6218)
+  private static final class UploadedFile {
+    private final String fileName;
+    private final byte[] bytes;
+
+    private UploadedFile(String fileName, byte[] bytes) {
+      this.fileName = fileName;
+      this.bytes = bytes;
+    }
+
+    String fileName() {
+      return fileName;
+    }
+
+    byte[] bytes() {
+      return bytes;
+    }
+  }
+
+  // The activity the planting units and stocks are saved under, with the audit values
+  private record PlantingTarget(
+      Long activityId, String resultsInd, String userId, LocalDateTime now) {}
 
   /**
    * Validates and creates the activity with its objectives, funding sources and comment.
@@ -192,7 +213,11 @@ public class CreateActivityService {
     if (geometry != null) {
       geometryService.save(activityId, geometry, userId, now);
     }
-    savePlanting(plantingUnitsOf(dto), lots, unitGeometries, activityId, resultsInd, userId, now);
+    savePlanting(
+        plantingUnitsOf(dto),
+        lots,
+        unitGeometries,
+        new PlantingTarget(activityId, resultsInd, userId, now));
     saveObjectives(dto.objectiveCodes(), activityId, resultsInd, userId, now);
     saveFundingSources(dto.fundingSourceCodes(), activityId, resultsInd, userId, now);
     saveComment(dto.comment(), activityId, userId, now);
@@ -237,10 +262,7 @@ public class CreateActivityService {
       List<CreatePlantingUnitDto> units,
       List<List<ResolvedLot>> lots,
       SortedMap<Integer, ProcessedGeometry> unitGeometries,
-      Long activityId,
-      String resultsInd,
-      String userId,
-      LocalDateTime now) {
+      PlantingTarget target) {
     if (units.isEmpty()) {
       return;
     }
@@ -254,17 +276,17 @@ public class CreateActivityService {
       PlantingUnitEntity saved =
           plantingUnitRepository.save(
               PlantingUnitEntity.builder()
-                  .activityTreatmentUnitId(activityId)
-                  .resultsInd(resultsInd)
+                  .activityTreatmentUnitId(target.activityId())
+                  .resultsInd(target.resultsInd())
                   .unitSeqNo(unitIndex + 1)
                   .plantedArea(unit.plantedArea())
                   .geometry(geometry == null ? null : geometry.geometry())
                   .featureArea(geometry == null ? null : geometry.area())
                   .featurePerimeter(geometry == null ? null : geometry.perimeter())
-                  .entryUserId(userId)
-                  .entryTimestamp(now)
-                  .updateUserId(userId)
-                  .updateTimestamp(now)
+                  .entryUserId(target.userId())
+                  .entryTimestamp(target.now())
+                  .updateUserId(target.userId())
+                  .updateTimestamp(target.now())
                   .revisionCount(1)
                   .build());
       List<CreatePlantingStockDto> unitStocks = stocksOf(unit);
@@ -275,10 +297,7 @@ public class CreateActivityService {
                 lots.get(unitIndex).get(stockIndex),
                 stocks.size() + 1,
                 saved.getId(),
-                activityId,
-                resultsInd,
-                userId,
-                now));
+                target));
       }
     }
     plantingRsltRepository.saveAll(stocks);
@@ -290,14 +309,11 @@ public class CreateActivityService {
       ResolvedLot lot,
       int sequenceNumber,
       Long plantingUnitId,
-      Long activityId,
-      String resultsInd,
-      String userId,
-      LocalDateTime now) {
+      PlantingTarget target) {
     boolean vegLot = lot.lotType() == SparLotType.VEG_LOT;
     return PlantingRsltEntity.builder()
-        .activityTreatmentUnitId(activityId)
-        .resultsInd(resultsInd)
+        .activityTreatmentUnitId(target.activityId())
+        .resultsInd(target.resultsInd())
         .plantRsltSeqNo(sequenceNumber)
         .plantingUnitId(plantingUnitId)
         .silvTreeSpeciesCode(lot.speciesCode())
@@ -307,10 +323,10 @@ public class CreateActivityService {
         .vegLotId(vegLot ? lot.lotNumber() : null)
         .requestSkey(lot.requestSkey())
         .itemId(lot.itemId())
-        .entryUserId(userId)
-        .entryTimestamp(now)
-        .updateUserId(userId)
-        .updateTimestamp(now)
+        .entryUserId(target.userId())
+        .entryTimestamp(target.now())
+        .updateUserId(target.userId())
+        .updateTimestamp(target.now())
         .revisionCount(1)
         .build();
   }

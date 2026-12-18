@@ -40,6 +40,8 @@ public class PlantingValidationService {
   private static final String PLANTING_UNITS = "plantingUnits";
   private static final String UNIT_FILES = "unitFiles";
   private static final String NUMBER_PLANTED = ".numberPlanted";
+  private static final String SEEDLOT_NUMBER = ".seedlotNumber";
+  private static final String REQUEST_ID = ".requestId";
 
   private final PlantingLotService lotService;
 
@@ -113,25 +115,31 @@ public class PlantingValidationService {
     Map<String, LookupResult> lookups = new HashMap<>();
     List<List<ResolvedLot>> resolved = new ArrayList<>();
     for (int unitIndex = 0; unitIndex < units.size(); unitIndex++) {
-      List<CreatePlantingStockDto> stocks = stocksOf(units.get(unitIndex));
-      List<ResolvedLot> unitLots = new ArrayList<>();
-      Map<String, Integer> stockByLot = new HashMap<>();
-      for (int stockIndex = 0; stockIndex < stocks.size(); stockIndex++) {
-        CreatePlantingStockDto stock = stocks.get(stockIndex);
-        boolean bySeedlot = stock.method() == PlantingStockIdentificationMethod.SEEDLOT;
-        String field =
-            stockPath(unitIndex, stockIndex) + (bySeedlot ? ".seedlotNumber" : ".requestId");
-        String input = bySeedlot ? stock.seedlotNumber() : stock.requestId();
-        LookupResult result =
-            lookups.computeIfAbsent(
-                stock.method() + ":" + input.trim().toUpperCase(Locale.ROOT),
-                key -> bySeedlot ? lotService.findLot(input) : lotService.findRequest(input));
-        if (!result.isFound()) {
-          errors.add(field + ": " + result.error());
-          unitLots.add(null);
-          continue;
-        }
-        ResolvedLot lot = result.lot();
+      resolved.add(resolveUnitLots(unitIndex, stocksOf(units.get(unitIndex)), lookups, errors));
+    }
+    if (!errors.isEmpty()) {
+      throw new ResponseStatusException(HttpStatus.BAD_REQUEST, String.join(", ", errors));
+    }
+    return resolved;
+  }
+
+  // A lot can only be used once in a unit; a request counts as the lot it is grown from
+  private List<ResolvedLot> resolveUnitLots(
+      int unitIndex,
+      List<CreatePlantingStockDto> stocks,
+      Map<String, LookupResult> lookups,
+      List<String> errors) {
+    List<ResolvedLot> unitLots = new ArrayList<>();
+    Map<String, Integer> stockByLot = new HashMap<>();
+    for (int stockIndex = 0; stockIndex < stocks.size(); stockIndex++) {
+      CreatePlantingStockDto stock = stocks.get(stockIndex);
+      boolean bySeedlot = stock.method() == PlantingStockIdentificationMethod.SEEDLOT;
+      String field = stockPath(unitIndex, stockIndex) + (bySeedlot ? SEEDLOT_NUMBER : REQUEST_ID);
+      LookupResult result = lookUp(stock, bySeedlot, lookups);
+      ResolvedLot lot = result.lot();
+      if (!result.isFound()) {
+        errors.add(field + ": " + result.error());
+      } else {
         Integer sameLot =
             stockByLot.putIfAbsent(lot.lotType() + ":" + lot.lotNumber(), stockIndex);
         if (sameLot != null) {
@@ -143,14 +151,18 @@ public class PlantingValidationService {
                   + stockPath(unitIndex, sameLot)
                   + " of the same planting unit");
         }
-        unitLots.add(lot);
       }
-      resolved.add(unitLots);
+      unitLots.add(lot);
     }
-    if (!errors.isEmpty()) {
-      throw new ResponseStatusException(HttpStatus.BAD_REQUEST, String.join(", ", errors));
-    }
-    return resolved;
+    return unitLots;
+  }
+
+  private LookupResult lookUp(
+      CreatePlantingStockDto stock, boolean bySeedlot, Map<String, LookupResult> lookups) {
+    String input = bySeedlot ? stock.seedlotNumber() : stock.requestId();
+    return lookups.computeIfAbsent(
+        stock.method() + ":" + input.trim().toUpperCase(Locale.ROOT),
+        key -> bySeedlot ? lotService.findLot(input) : lotService.findRequest(input));
   }
 
   /**
@@ -220,11 +232,11 @@ public class PlantingValidationService {
   private void validateStock(
       CreatePlantingStockDto stock, String path, boolean plantsTrees, List<String> errors) {
     if (stock.method() == PlantingStockIdentificationMethod.SEEDLOT) {
-      requireForMethod(stock.seedlotNumber(), path + ".seedlotNumber", stock.method(), errors);
-      rejectForMethod(stock.requestId(), path + ".requestId", stock.method(), errors);
+      requireForMethod(stock.seedlotNumber(), path + SEEDLOT_NUMBER, stock.method(), errors);
+      rejectForMethod(stock.requestId(), path + REQUEST_ID, stock.method(), errors);
     } else if (stock.method() == PlantingStockIdentificationMethod.REQUEST_ID) {
-      requireForMethod(stock.requestId(), path + ".requestId", stock.method(), errors);
-      rejectForMethod(stock.seedlotNumber(), path + ".seedlotNumber", stock.method(), errors);
+      requireForMethod(stock.requestId(), path + REQUEST_ID, stock.method(), errors);
+      rejectForMethod(stock.seedlotNumber(), path + SEEDLOT_NUMBER, stock.method(), errors);
     }
     Long planted = stock.numberPlanted();
     if (plantsTrees

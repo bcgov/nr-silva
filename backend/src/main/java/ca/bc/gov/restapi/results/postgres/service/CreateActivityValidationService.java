@@ -44,7 +44,7 @@ public class CreateActivityValidationService {
                   "RD", "SP", "ST", "SU", "SX")));
 
   /** Activity bases accepted by the create endpoint; any other base code is rejected. */
-  public static final Set<String> ACCEPTED_BASE_CODES = acceptedBaseCodes();
+  private static final Set<String> ACCEPTED_BASE_CODES = acceptedBaseCodes();
 
   private static final String COMPLETION_DATE = "completionDate";
   private static final String PLANNED_AREA = "plannedArea";
