@@ -34,7 +34,9 @@ import ca.bc.gov.restapi.results.postgres.service.PlantingLotService.ResolvedLot
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
+import java.util.Objects;
 import java.util.SortedMap;
 import java.util.TreeMap;
 import java.util.function.Supplier;
@@ -87,22 +89,24 @@ public class CreateActivityService {
    */
   public record SpatialUpload(String fileName, Supplier<byte[]> reader) {}
 
-  // A class rather than a record: a record would compare the file content by reference (S6218)
-  private static final class UploadedFile {
-    private final String fileName;
-    private final byte[] bytes;
+  // Compares the file content, not the array reference
+  private record UploadedFile(String fileName, byte[] bytes) {
 
-    private UploadedFile(String fileName, byte[] bytes) {
-      this.fileName = fileName;
-      this.bytes = bytes;
+    @Override
+    public boolean equals(Object other) {
+      return other instanceof UploadedFile file
+          && Objects.equals(fileName, file.fileName)
+          && Arrays.equals(bytes, file.bytes);
     }
 
-    String fileName() {
-      return fileName;
+    @Override
+    public int hashCode() {
+      return 31 * Objects.hashCode(fileName) + Arrays.hashCode(bytes);
     }
 
-    byte[] bytes() {
-      return bytes;
+    @Override
+    public String toString() {
+      return "UploadedFile[fileName=" + fileName + ", size=" + bytes.length + "]";
     }
   }
 
