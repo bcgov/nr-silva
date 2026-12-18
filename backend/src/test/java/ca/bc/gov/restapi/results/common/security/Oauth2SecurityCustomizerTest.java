@@ -28,6 +28,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.security.authentication.AbstractAuthenticationToken;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.oauth2.core.OAuth2TokenValidatorResult;
+import org.springframework.security.oauth2.jwt.BadJwtException;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.oauth2.jwt.JwtValidationException;
@@ -101,6 +102,18 @@ class Oauth2SecurityCustomizerTest {
         signToken("https://rogue.example.com/realms/standard", CLIENT_ID, List.of("SILVA_VIEWER"));
 
     assertThrows(JwtValidationException.class, () -> decoder.decode(wrongIssuerToken));
+  }
+
+  @Test
+  @DisplayName("Rejects repeated JWT with unknown signing key as bad JWT (401), not a server error")
+  void shouldMapUnknownSigningKeyToBadJwt() throws Exception {
+    JwtDecoder decoder = customizer.jwtDecoder(jwksRetriever);
+    RSAKey otherKey = new RSAKeyGenerator(2048).keyID("other-realm-kid").generate();
+    String token = signToken(ISSUER_URI, CLIENT_ID, List.of("SILVA_VIEWER"), otherKey);
+
+    // The first lookup is a plain bad JWT; the immediate retry hits the JWKS refresh rate limit.
+    assertThrows(BadJwtException.class, () -> decoder.decode(token));
+    assertThrows(BadJwtException.class, () -> decoder.decode(token));
   }
 
   @Test
@@ -213,6 +226,11 @@ class Oauth2SecurityCustomizerTest {
   }
 
   private String signToken(String issuer, String azp, List<String> clientRoles) throws Exception {
+    return signToken(issuer, azp, clientRoles, rsaKey);
+  }
+
+  private String signToken(String issuer, String azp, List<String> clientRoles, RSAKey signingKey)
+      throws Exception {
     Instant now = Instant.now();
     JWTClaimsSet.Builder claimsBuilder =
         new JWTClaimsSet.Builder()
@@ -228,9 +246,9 @@ class Oauth2SecurityCustomizerTest {
 
     SignedJWT signedJwt =
         new SignedJWT(
-            new JWSHeader.Builder(JWSAlgorithm.RS256).keyID(rsaKey.getKeyID()).build(),
+            new JWSHeader.Builder(JWSAlgorithm.RS256).keyID(signingKey.getKeyID()).build(),
             claimsBuilder.build());
-    signedJwt.sign(new RSASSASigner(rsaKey));
+    signedJwt.sign(new RSASSASigner(signingKey));
     return signedJwt.serialize();
   }
 }
