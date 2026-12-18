@@ -13,8 +13,8 @@ import java.time.LocalDate;
 import java.util.List;
 
 /**
- * Request body (the {@code data} part) for creating an activity under an opening. The opening is
- * given by the request path.
+ * Request body (the {@code data} part) for creating a basic activity under an opening. The opening
+ * is given by the request path.
  *
  * @param status whether the activity is planned or completed
  * @param baseCode the activity base code; only the basic bases and Planting (PL) are accepted

@@ -253,7 +253,6 @@ When the selected activity base is Planting, Silva displays a Planting Specifica
 The Planting Specifications section contains one or more Planting Units. Planting Units are new in Silva: RESULTS recorded planting stock directly on the activity.
 
 The same structure and rules apply to Planned and Completed Planting activities.
-
 ### 9.1 Planting Unit
 
 Each Planting Unit contains the following information.
@@ -273,7 +272,6 @@ The sum of the Planting Units' planted areas is not checked against the activity
 
 - The map of each Planting Unit must be within the Opening geometry, with the same rule and tolerance as the activity map (6.3).
 - The maps of different Planting Units in the same activity cannot overlap. Touching is allowed. Shared boundaries can cross by a few metres after rounding and vertex thinning, so maps only overlap when one reaches more than 4 m into the other (`PLANTING_UNIT_OVERLAP_TOLERANCE_METERS`).
-
 ### 9.3 Adding and Removing Planting Units
 
 When the Planting form is initialized:
@@ -340,7 +338,6 @@ Total planted is calculated separately for each Planting Unit.
 It is the sum of Number planted across all Planting Stocks in that Planting Unit.
 
 The activity records the total of all its Planting Units as its number planted (`activity_treatment_unit.act_planted_no`), for Planned and Completed activities.
-
 ### 10.4 Adding and Removing Planting Stocks
 
 When a Planting Unit is initialized:
@@ -426,7 +423,6 @@ Responses: `201` created, `400` validation errors (each listed as `field: messag
 ### 12.1 Activity Options
 
 `GET /api/codes/silv-base/{baseCode}/activity-options` (PostgreSQL mode only) returns the options valid for a base, as defined by the xref tables in 4.3:
-
 | Field | Description |
 |---|---|
 | `techniqueMethods` | Valid `{technique, method}` combinations; either side may be `null` |
