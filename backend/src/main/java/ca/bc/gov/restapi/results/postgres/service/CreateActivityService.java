@@ -337,7 +337,6 @@ public class CreateActivityService {
     return planted.isEmpty() ? null : planted.stream().mapToLong(Long::longValue).sum();
   }
 
-
   // Same resolution as the opening details: the opening's own value, else the prime cut block's
   private BigDecimal openingGrossArea(OpeningEntity opening) {
     if (opening.getOpeningGrossArea() != null) {

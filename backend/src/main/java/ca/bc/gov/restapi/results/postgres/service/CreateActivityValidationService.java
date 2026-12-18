@@ -35,7 +35,7 @@ import org.springframework.web.server.ResponseStatusException;
 @ConditionalOnProperty(prefix = "server", name = "primary-db", havingValue = "postgres")
 public class CreateActivityValidationService {
 
-  /** Activity bases accepted by the create endpoint; any other base code is rejected. */
+  /** Basic activity bases, which have no information specific to the base. */
   public static final Set<String> BASIC_BASE_CODES =
       Collections.unmodifiableSortedSet(
           new TreeSet<>(
