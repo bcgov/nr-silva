@@ -15,6 +15,7 @@ import ca.bc.gov.restapi.results.postgres.entity.code.SilvMethodCodePostgresEnti
 import ca.bc.gov.restapi.results.postgres.entity.code.SilvObjectiveCodePostgresEntity;
 import ca.bc.gov.restapi.results.postgres.entity.code.SilvTechniqueCodePostgresEntity;
 import ca.bc.gov.restapi.results.postgres.enums.ActivityStatus;
+import ca.bc.gov.restapi.results.postgres.repository.ActivityCodeXrefPostgresRepository;
 import ca.bc.gov.restapi.results.postgres.repository.SilvBaseCodePostgresRepository;
 import ca.bc.gov.restapi.results.postgres.repository.SilvFundSrceCodePostgresRepository;
 import ca.bc.gov.restapi.results.postgres.repository.SilvMethodCodePostgresRepository;
@@ -48,6 +49,7 @@ class CreateActivityValidationServiceTest {
   @Mock private SilvMethodCodePostgresRepository methodCodeRepository;
   @Mock private SilvObjectiveCodePostgresRepository objectiveCodeRepository;
   @Mock private SilvFundSrceCodePostgresRepository fundSrceCodeRepository;
+  @Mock private ActivityCodeXrefPostgresRepository xrefRepository;
 
   private CreateActivityValidationService service;
 
@@ -65,10 +67,7 @@ class CreateActivityValidationServiceTest {
     LocalDate completionDate = null;
     BigDecimal treatedArea = null;
     BigDecimal actualCost = null;
-    Integer targetPreparedSpots = null;
-    Integer surveyPlannedNumPlots = null;
-    Integer surveyActualNumPlots = null;
-    Long surveyMinPlotsPerStratum = null;
+    BigDecimal openingGrossArea = null;
 
     CreateActivityRequestDto build() {
       return new CreateActivityRequestDto(
@@ -86,11 +85,7 @@ class CreateActivityValidationServiceTest {
           plannedCost,
           completionDate,
           treatedArea,
-          actualCost,
-          targetPreparedSpots,
-          surveyPlannedNumPlots,
-          surveyActualNumPlots,
-          surveyMinPlotsPerStratum);
+          actualCost);
     }
   }
 
@@ -118,7 +113,8 @@ class CreateActivityValidationServiceTest {
             techniqueCodeRepository,
             methodCodeRepository,
             objectiveCodeRepository,
-            fundSrceCodeRepository);
+            fundSrceCodeRepository,
+            xrefRepository);
 
     when(baseCodeRepository.findAllById(any()))
         .thenAnswer(
@@ -144,6 +140,13 @@ class CreateActivityValidationServiceTest {
                 codes(
                     (Iterable<String>) call.getArgument(0),
                     code -> SilvObjectiveCodePostgresEntity.builder().code(code).build()));
+    // Every combination is valid unless a test says otherwise
+    when(xrefRepository.existsBaseTechniqueMethod(any(), any(), any())).thenReturn(true);
+    when(xrefRepository.existsBaseTechnique(any(), any())).thenReturn(true);
+    when(xrefRepository.findObjectivesForBase(any(), any()))
+        .thenAnswer(call -> new java.util.HashSet<String>(call.getArgument(1)));
+    when(xrefRepository.findFundingSourcesForBase(any(), any()))
+        .thenAnswer(call -> new java.util.HashSet<String>(call.getArgument(1)));
     when(fundSrceCodeRepository.findAllById(any()))
         .thenAnswer(
             call ->
@@ -156,14 +159,15 @@ class CreateActivityValidationServiceTest {
     CreateActivityRequestDto dto = request.build();
     ResponseStatusException exception =
         org.junit.jupiter.api.Assertions.assertThrows(
-            ResponseStatusException.class, () -> service.validate(dto));
+            ResponseStatusException.class, () -> service.validate(dto, request.openingGrossArea));
     assertThat(exception.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
     return exception.getReason();
   }
 
   private void assertValid(Request request) {
     CreateActivityRequestDto dto = request.build();
-    assertThatCode(() -> service.validate(dto)).doesNotThrowAnyException();
+    assertThatCode(() -> service.validate(dto, request.openingGrossArea))
+        .doesNotThrowAnyException();
   }
 
   @Test
@@ -208,6 +212,34 @@ class CreateActivityValidationServiceTest {
   }
 
   @Test
+  @DisplayName("Accepts areas up to the opening gross area")
+  void validate_areasWithinGrossArea_passes() {
+    Request request = new Request();
+    request.openingGrossArea = new BigDecimal("10.5000");
+    assertValid(request);
+
+    request.status = ActivityStatus.COMPLETED;
+    request.completionDate = DateUtil.todayInVancouver();
+    request.treatedArea = new BigDecimal("10.5");
+    assertValid(request);
+  }
+
+  @Test
+  @DisplayName("Rejects planned and treated areas above the opening gross area")
+  void validate_areasAboveGrossArea_rejected() {
+    Request request = new Request();
+    request.status = ActivityStatus.COMPLETED;
+    request.completionDate = DateUtil.todayInVancouver();
+    request.plannedArea = new BigDecimal("12.6");
+    request.treatedArea = new BigDecimal("12.6");
+    request.openingGrossArea = new BigDecimal("12.5000");
+
+    assertThat(errorOf(request))
+        .contains("plannedArea: must not exceed the opening gross area of 12.5 ha")
+        .contains("treatedArea: must not exceed the opening gross area of 12.5 ha");
+  }
+
+  @Test
   @DisplayName("Planned activity requires planned date and planned area")
   void validate_plannedWithoutDateAndArea_rejected() {
     Request request = new Request();
@@ -241,62 +273,86 @@ class CreateActivityValidationServiceTest {
     assertThat(CreateActivityValidationService.BASIC_BASE_CODES)
         .containsExactlyInAnyOrder(
             "AU", "BR", "CC", "CM", "EP", "FE", "HC", "HI", "JS", "LB", "PC", "PR", "RC", "RD",
-            "ST", "SX");
+            "SP", "ST", "SU", "SX");
   }
 
   @Test
-  @DisplayName("Accepts SP and SU with their own fields")
-  void validate_spAndSu_passWithOwnFields() {
-    Request sp = new Request();
-    sp.baseCode = "SP";
-    sp.targetPreparedSpots = 12;
-    assertValid(sp);
-
-    Request su = new Request();
-    su.baseCode = "SU";
-    su.surveyPlannedNumPlots = 5;
-    su.surveyMinPlotsPerStratum = 2L;
-    assertValid(su);
-  }
-
-  @Test
-  @DisplayName("Accepts both planned and actual plots for a completed SU activity")
-  void validate_completedSu_acceptsBothPlotCounts() {
-    Request su = new Request();
-    su.baseCode = "SU";
-    su.status = ActivityStatus.COMPLETED;
-    su.completionDate = DateUtil.todayInVancouver().minusDays(1);
-    su.treatedArea = new BigDecimal("5.0");
-    su.surveyPlannedNumPlots = 5;
-    su.surveyActualNumPlots = 6;
-    assertValid(su);
-  }
-
-  @Test
-  @DisplayName("Rejects actual plots for a planned SU activity")
-  void validate_plannedSu_actualPlotsRejected() {
-    Request su = new Request();
-    su.baseCode = "SU";
-    su.surveyActualNumPlots = 6;
-
-    assertThat(errorOf(su))
-        .contains("surveyActualNumPlots: only allowed when the status is COMPLETED");
-  }
-
-  @Test
-  @DisplayName("Rejects SP and SU fields on other bases")
-  void validate_baseSpecificFieldsOnOtherBase_rejected() {
+  @DisplayName("Rejects a technique that cannot be used with the base")
+  void validate_techniqueNotForBase_rejected() {
     Request request = new Request();
-    request.targetPreparedSpots = 1;
-    request.surveyPlannedNumPlots = 1;
-    request.surveyActualNumPlots = 1;
-    request.surveyMinPlotsPerStratum = 1L;
+    request.techniqueCode = "BU";
+    when(xrefRepository.existsBaseTechniqueMethod("HC", "BU", null)).thenReturn(false);
+    when(xrefRepository.existsBaseTechnique("HC", "BU")).thenReturn(false);
+
+    assertThat(errorOf(request)).contains("techniqueCode: 'BU' is not valid for base HC");
+  }
+
+  @Test
+  @DisplayName("Rejects a method that cannot be used with the base and technique")
+  void validate_methodNotForTechnique_rejected() {
+    Request request = new Request();
+    request.techniqueCode = "BU";
+    request.methodCode = "MACH";
+    when(xrefRepository.existsBaseTechniqueMethod("HC", "BU", "MACH")).thenReturn(false);
 
     assertThat(errorOf(request))
-        .contains("targetPreparedSpots: only allowed when the base is SP")
-        .contains("surveyPlannedNumPlots: only allowed when the base is SU")
-        .contains("surveyActualNumPlots: only allowed when the base is SU")
-        .contains("surveyMinPlotsPerStratum: only allowed when the base is SU");
+        .contains("methodCode: 'MACH' is not valid for base HC and technique BU");
+  }
+
+  @Test
+  @DisplayName("Rejects a method given without a technique when the base has no such combination")
+  void validate_methodWithoutTechnique_rejected() {
+    Request request = new Request();
+    request.methodCode = "MACH";
+    when(xrefRepository.existsBaseTechniqueMethod("HC", null, "MACH")).thenReturn(false);
+
+    assertThat(errorOf(request))
+        .contains("methodCode: 'MACH' is not valid for base HC without a technique");
+  }
+
+  @Test
+  @DisplayName("Requires a method when the base and technique are only valid with one")
+  void validate_techniqueWithoutRequiredMethod_rejected() {
+    Request request = new Request();
+    request.techniqueCode = "BU";
+    when(xrefRepository.existsBaseTechniqueMethod("HC", "BU", null)).thenReturn(false);
+
+    assertThat(errorOf(request))
+        .contains("methodCode: must not be null for base HC and technique BU");
+  }
+
+  @Test
+  @DisplayName("Rejects objectives and funding sources that cannot be used with the base")
+  void validate_objectiveAndFundingNotForBase_rejected() {
+    Request request = new Request();
+    request.objectiveCodes = List.of("A", "B");
+    request.fundingSourceCodes = List.of("BCP", "FIP");
+    when(xrefRepository.findObjectivesForBase("HC", request.objectiveCodes))
+        .thenReturn(java.util.Set.of("A"));
+    when(xrefRepository.findFundingSourcesForBase("HC", request.fundingSourceCodes))
+        .thenReturn(java.util.Set.of("BCP"));
+
+    assertThat(errorOf(request))
+        .contains("objectiveCodes: 'B' is not valid for base HC")
+        .contains("fundingSourceCodes: 'FIP' is not valid for base HC")
+        .doesNotContain("'A'")
+        .doesNotContain("'BCP'");
+  }
+
+  @Test
+  @DisplayName("Does not check combinations for codes that are already invalid")
+  void validate_invalidCodes_combinationsNotChecked() {
+    Request request = new Request();
+    request.techniqueCode = "BU";
+    request.objectiveCodes = List.of("A", "A");
+    when(xrefRepository.existsBaseTechniqueMethod(any(), any(), any())).thenReturn(false);
+    when(xrefRepository.existsBaseTechnique(any(), any())).thenReturn(false);
+    org.mockito.Mockito.doReturn(List.of()).when(techniqueCodeRepository).findAllById(any());
+
+    assertThat(errorOf(request))
+        .contains("techniqueCode: 'BU' is not a valid code currently in effect")
+        .contains("objectiveCodes: duplicate values are not allowed")
+        .doesNotContain("is not valid for base");
   }
 
   @Test

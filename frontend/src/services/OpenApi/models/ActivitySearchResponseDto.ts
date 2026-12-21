@@ -21,5 +21,9 @@ export type ActivitySearchResponseDto = {
     orgUnit?: CodeDescriptionDto;
     openingClient?: ForestClientDto;
     updateTimestamp?: string;
+    /**
+     * All funding sources of the activity. fundingSource repeats the first one.
+     */
+    fundingSources: Array<CodeDescriptionDto>;
 };
 

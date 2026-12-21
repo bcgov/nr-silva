@@ -368,3 +368,67 @@ fieldset.cds--radio-button-group {
   }
 }
 
+// Leaflet map controls (zoom, layers, fullscreen) shared by every map.
+.leaflet-control-fullscreen-button,
+.leaflet-control-zoom-in,
+.leaflet-control-zoom-out {
+  color: var(--#{variables.$bcgov-prefix}-button-primary) !important;
+}
+
+.leaflet-control-fullscreen:hover,
+.leaflet-bar a:hover,
+.leaflet-control-zoom-in:hover,
+.leaflet-control-zoom-out:hover {
+  color: var(--#{variables.$bcgov-prefix}-button-tertiary) !important;
+  background-color: var(--#{variables.$bcgov-prefix}-button-primary) !important;
+}
+
+.leaflet-control-fullscreen,
+.leaflet-control-layers,
+.leaflet-control-zoom {
+  border: 2px solid var(--#{variables.$bcgov-prefix}-button-primary) !important;
+}
+
+.leaflet-control-fullscreen-button a {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  width: 30px;
+  height: 30px;
+}
+
+.leaflet-control-fullscreen-button span {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+}
+
+.leaflet-control-fullscreen-button:hover {
+  svg {
+    fill: var(--#{variables.$bcgov-prefix}-button-tertiary) !important;
+  }
+}
+
+.leaflet-control-layers-toggle {
+  mask: url('/map-layers.svg') no-repeat center;
+  -webkit-mask: url('/map-layers.svg') no-repeat center;
+  background-color: var(--#{variables.$bcgov-prefix}-button-primary) !important;
+  width: 30px;
+  height: 30px;
+  background-size: 30px 30px;
+  mask-size: 30px 30px;
+  -webkit-mask-size: 30px 30px;
+  background-image: none !important;
+}
+
+.leaflet-control-zoom {
+  transform: rotate(90deg);
+  right: 1rem;
+}
+
+.leaflet-control-zoom-out {
+  transform: rotate(-90deg);
+}

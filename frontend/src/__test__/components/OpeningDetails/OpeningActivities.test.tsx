@@ -33,6 +33,12 @@ vi.mock("@/services/API", () => ({
       getOpeningActivities: vi.fn(),
       getOpeningActivity: vi.fn(),
     },
+    CodesEndpointService: {
+      getSilvBaseCodes: vi.fn().mockResolvedValue([]),
+    },
+    ActivityEndpointService: {
+      getActivityOptions: vi.fn(),
+    },
   },
 }));
 
@@ -308,7 +314,7 @@ describe("OpeningActivities", () => {
       expect(screen.getByText("Total activities: 2")).toBeInTheDocument();
     });
 
-    it("renders action buttons and handles navigate when gatePostgresFeature is false", async () => {
+    it("renders action buttons and opens the add activity modal when gatePostgresFeature is false", async () => {
       vi.mocked(API.OpeningEndpointService.getOpeningDisturbances).mockResolvedValue({
         content: mockDisturbances,
       });
@@ -325,7 +331,9 @@ describe("OpeningActivities", () => {
       expect(addActivityBtn).toBeEnabled();
 
       fireEvent.click(addActivityBtn);
-      expect(mockNavigate).toHaveBeenCalledWith("/openings/101/create-activity");
+      expect(await screen.findByText("Opening ID 101")).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: /Start activity/i })).toBeInTheDocument();
+      expect(mockNavigate).not.toHaveBeenCalled();
     });
 
     it("does not render header action buttons when gatePostgresFeature is true", async () => {

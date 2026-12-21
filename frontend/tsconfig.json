@@ -33,8 +33,7 @@
     "noUncheckedIndexedAccess": true,
   },
   "include": [
-    "src/**/*",
-    "playwright.config.ts"
+    "src/**/*"
   ],
   "exclude": [
     "**/*.test.*",

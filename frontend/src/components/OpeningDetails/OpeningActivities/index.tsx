@@ -1,12 +1,13 @@
-import React from "react";
+import React, { useState } from "react";
 import { AccordionSkeleton, Button, Column, Grid, Stack } from "@carbon/react";
 import { Add } from "@carbon/icons-react";
-import { generatePath, useNavigate, useSearchParams } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import API from "@/services/API";
-import { CREATE_ACTIVITY_PATH } from "@/routes/paths";
 import { DEEP_LINK_PARAMS } from "@/constants/deepLinkConstants";
 import { gatePostgresFeature } from "@/utils/featureFlags";
+import AddActivityModal from "@/components/Modals/AddActivityModal";
+import { getCreateActivityPath } from "@/screens/CreateActivity/utils";
 
 import EmptySection from "../../EmptySection";
 import DisturbanceAccordion from "./DisturbanceAccordion";
@@ -32,6 +33,7 @@ const OpeningActivities = ({
 }: OpeningActivitiesProps) => {
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
+  const [isAddActivityModalOpen, setIsAddActivityModalOpen] = useState(false);
   const targetDisturbanceId = searchParams.get(DEEP_LINK_PARAMS.disturbanceId);
   const targetActivityId = searchParams.get(DEEP_LINK_PARAMS.activityId);
 
@@ -55,8 +57,18 @@ const OpeningActivities = ({
     },
   });
 
-  const navToCreateActivity = () => (
-    navigate(generatePath(CREATE_ACTIVITY_PATH, { openingId: String(openingId) }))
+  const openAddActivityModal = () => setIsAddActivityModalOpen(true);
+
+  const addActivityModal = (
+    <AddActivityModal
+      open={isAddActivityModalOpen}
+      openingId={openingId}
+      onClose={() => setIsAddActivityModalOpen(false)}
+      onSubmit={(definition) => {
+        setIsAddActivityModalOpen(false);
+        void navigate(getCreateActivityPath(openingId, definition));
+      }}
+    />
   );
 
   // Loading case
@@ -72,26 +84,29 @@ const OpeningActivities = ({
     ((disturbanceQuery.data.content?.length ?? 0) + (activityQuery.data.page?.totalElements ?? 0) < 1)
   ) {
     return (
-      <EmptySection
-        pictogram="Summit"
-        title="Nothing to show yet!"
-        description={
-          <Stack orientation="vertical" gap={8}>
-            <div>
-              <p>No Activities have been added to this opening yet</p>
-            </div>
-            <Stack orientation="horizontal" gap={8}>
-              <Button disabled kind="tertiary" renderIcon={Add}>
-                Add disturbance
-              </Button>
+      <>
+        <EmptySection
+          pictogram="Summit"
+          title="Nothing to show yet!"
+          description={
+            <Stack orientation="vertical" gap={8}>
+              <div>
+                <p>No Activities have been added to this opening yet</p>
+              </div>
+              <Stack orientation="horizontal" gap={8}>
+                <Button disabled kind="tertiary" renderIcon={Add}>
+                  Add disturbance
+                </Button>
 
-              <Button kind="tertiary" renderIcon={Add} onClick={navToCreateActivity}>
-                Add activity
-              </Button>
+                <Button kind="tertiary" renderIcon={Add} onClick={openAddActivityModal}>
+                  Add activity
+                </Button>
+              </Stack>
             </Stack>
-          </Stack>
-        }
-      />
+          }
+        />
+        {addActivityModal}
+      </>
     )
   }
 
@@ -125,7 +140,7 @@ const OpeningActivities = ({
                   kind="primary"
                   size="sm"
                   renderIcon={Add}
-                  onClick={navToCreateActivity}
+                  onClick={openAddActivityModal}
                 >
                   Add activity
                 </Button>
@@ -167,6 +182,7 @@ const OpeningActivities = ({
           )
           : null
       }
+      {addActivityModal}
     </Grid>
   )
 }

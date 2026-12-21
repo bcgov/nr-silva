@@ -69,8 +69,6 @@ export default defineConfig(({ mode }) => {
       css: false,
       include: ['src/__test__/**/*.{test,spec}.{ts,tsx}'],
       exclude: [
-        'src/__e2e__/**/*',
-        'src/amplifyconfiguration.ts',
         'src/module.d.ts',
         'src/react-app-env.d.ts',
         'src/reportWebVitals.ts',
@@ -80,11 +78,9 @@ export default defineConfig(({ mode }) => {
         reporter: ['lcov', 'cobertura', 'html', 'json'],
         include: ['src/**/*'],
         exclude: [
-          'src/amplifyconfiguration.ts',
           'src/module.d.ts',
           'src/react-app-env.d.ts',
           'src/reportWebVitals.ts',
-          'src/__e2e__/**/*',
           'src/__test__/**/*'
         ]
       },

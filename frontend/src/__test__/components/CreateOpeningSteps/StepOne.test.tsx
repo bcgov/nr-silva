@@ -296,9 +296,13 @@ describe('CreateOpening StepOne', () => {
   });
 
   it('displays validating indicator when isUploading is true', () => {
+    const uploadingForm = {
+      ...defaultForm,
+      file: { ...defaultForm.file, value: new File(['{}'], 'opening.geojson') },
+    };
     render(
       <StepOne
-        form={defaultForm as any}
+        form={uploadingForm as any}
         setForm={mockSetForm}
         uploadError={undefined}
         onFileAdded={mockOnFileAdded}
@@ -308,6 +312,31 @@ describe('CreateOpening StepOne', () => {
     );
 
     expect(screen.getByText('Validating file…')).toBeInTheDocument();
+  });
+
+  it('replaces the drop zone with a removable file once a validated file is chosen', () => {
+    const validatedForm = {
+      ...defaultForm,
+      file: {
+        ...defaultForm.file,
+        value: new File(['{}'], 'opening.geojson'),
+        validatedObj: { geoJson: { type: 'FeatureCollection', features: [] }, geometryArea: 1 },
+      },
+    };
+    const { container } = render(
+      <StepOne
+        form={validatedForm as any}
+        setForm={mockSetForm}
+        uploadError={undefined}
+        onFileAdded={mockOnFileAdded}
+        isUploading={false}
+      />,
+      renderWithProviders()
+    );
+
+    expect(container.querySelector('#opening-map-file-drop-container')).toBeNull();
+    expect(screen.getByText('opening.geojson')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /delete/i })).toBeInTheDocument();
   });
 });
 

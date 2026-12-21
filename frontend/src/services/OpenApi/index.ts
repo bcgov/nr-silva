@@ -7,8 +7,10 @@ export { CancelablePromise, CancelError } from './core/CancelablePromise';
 export { OpenAPI } from './core/OpenAPI';
 export type { OpenAPIConfig } from './core/OpenAPI';
 
+export type { ActivityBaseOptionsDto } from './models/ActivityBaseOptionsDto';
 export type { ActivitySearchResponseDto } from './models/ActivitySearchResponseDto';
 export type { ActivitySpatialUploadResponseDto } from './models/ActivitySpatialUploadResponseDto';
+export type { ActivityTechniqueMethodDto } from './models/ActivityTechniqueMethodDto';
 export type { BecDataDto } from './models/BecDataDto';
 export { BecDuplicateConflictDto } from './models/BecDuplicateConflictDto';
 export { BecValidationErrorDto } from './models/BecValidationErrorDto';

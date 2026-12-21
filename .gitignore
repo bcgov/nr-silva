@@ -24,12 +24,6 @@ coverage
 lcov.*
 .coverage
 
-# nyc test coverage
-.nyc_output
-
-# Playwright
-test-results
-
 # Grunt intermediate storage (https://gruntjs.com/creating-plugins#storing-task-files)
 .grunt
 
@@ -146,8 +140,6 @@ backend/.checkstyle
 
 backend/temp/
 backend/config/*.jks
-
-frontend/src/__e2e__/auth/user.*.json
 
 **/combined.sql
 

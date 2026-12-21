@@ -68,8 +68,8 @@ Before running heavy test suites, apply these 4 intelligent triage heuristics:
   - **Action:** **Hold / Do NOT Merge**. Recommend pinning the override to match the consumer's major version (e.g. `"^7.x"`), removing the override if the parent package now natively resolves the issue, or executing a coordinated migration of both packages together.
 
 ### Heuristic 3: Targeted Subsystem Verification
-- **Check:** If a bumped devDependency is tied to a specific script in `package.json` (e.g. `nyc` in `postcoverage`):
-- **Rule:** Directly execute that exact script (e.g. `npm run postcoverage`) in addition to unit tests to verify that CLI arguments, report formats, and engine requirements work as expected.
+- **Check:** If a bumped devDependency is tied to a specific script in `package.json` (e.g. `@vitest/coverage-v8` in `test:unit`):
+- **Rule:** Directly execute that exact script (e.g. `npm run test:unit`) in addition to unit tests to verify that CLI arguments, report formats, and engine requirements work as expected.
 
 ### Heuristic 4: Correlate Active CVEs to Candidate PRs
 - **Check:** Run `npm audit` on `main` to identify open CVEs.

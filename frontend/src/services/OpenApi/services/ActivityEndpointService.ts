@@ -2,6 +2,7 @@
 /* istanbul ignore file */
 /* tslint:disable */
 /* eslint-disable */
+import type { ActivityBaseOptionsDto } from '../models/ActivityBaseOptionsDto';
 import type { ActivitySpatialUploadResponseDto } from '../models/ActivitySpatialUploadResponseDto';
 import type { CreateActivityRequestDto } from '../models/CreateActivityRequestDto';
 import type { CreateActivityResponseDto } from '../models/CreateActivityResponseDto';
@@ -37,7 +38,7 @@ export class ActivityEndpointService {
             mediaType: 'multipart/form-data',
             errors: {
                 400: `Invalid request or spatial file, or the activity geometry is not within the opening geometry; every violation is listed as 'field: message'`,
-                403: `The user has no role for the licensee or obligation holder clients of the opening`,
+                403: `The user has no allowed role for the primary licensee client of the opening`,
                 404: `Opening not found`,
                 422: `Upload rejected by the virus scanner`,
             },
@@ -72,6 +73,24 @@ export class ActivityEndpointService {
                 400: `Invalid spatial file, or geometry not within the opening geometry`,
                 404: `Opening not found`,
                 422: `Upload rejected by the virus scanner`,
+            },
+        });
+    }
+    /**
+     * Get activity options for a base
+     * Lists the technique and method combinations, objectives and funding sources that can be used with the base. Only codes currently in effect are returned. An unknown base returns empty lists.
+     * @param baseCode Activity base code
+     * @returns ActivityBaseOptionsDto OK
+     * @throws ApiError
+     */
+    public static getActivityOptions(
+        baseCode: string,
+    ): CancelablePromise<ActivityBaseOptionsDto> {
+        return __request(OpenAPI, {
+            method: 'GET',
+            url: '/api/codes/silv-base/{baseCode}/activity-options',
+            path: {
+                'baseCode': baseCode,
             },
         });
     }

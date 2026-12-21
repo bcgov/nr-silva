@@ -127,6 +127,22 @@ describe('InputUtils', () => {
     expect(input.value).toBe('99.9');
   });
 
+  it('enforceDecimalInputOnPaste rejects decimal pastes into whole-number fields', () => {
+    const input = document.createElement('input');
+    input.value = '';
+    const paste = (text: string) => enforceDecimalInputOnPaste(
+      input,
+      { clipboardData: { getData: () => text }, preventDefault: vi.fn(), currentTarget: input } as any,
+      9,
+      0,
+    );
+
+    paste('12.50');
+    expect(input.value).toBe('');
+    paste('1250');
+    expect(input.value).toBe('1250');
+  });
+
   it('enforceNumberInputOnPaste sanitizes digits and inserts into element', () => {
     const input = document.createElement('input');
     input.value = '12';

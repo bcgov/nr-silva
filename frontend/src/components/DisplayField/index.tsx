@@ -1,3 +1,4 @@
+import React from "react";
 import { Stack } from "@carbon/react";
 import { PLACE_HOLDER } from "@/constants";
 
@@ -5,7 +6,7 @@ import './styles.scss';
 
 type props = {
   label: string;
-  value: string | number | null;
+  value: React.ReactNode;
   required?: boolean;
 }
 

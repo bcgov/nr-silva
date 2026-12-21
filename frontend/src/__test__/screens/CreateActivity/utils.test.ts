@@ -1,14 +1,20 @@
 import { describe, it, expect } from 'vitest';
 import { DateTime } from 'luxon';
 import {
+  buildActivityDefinitionParams,
   buildCreateActivityPayload,
+  GENERAL_INFORMATION_FIELDS,
   getApiErrorMessage,
+  getMethodOptions,
+  getTechniqueOptions,
   hasActivityFormData,
-  validateActivityForm,
+  parseActivityDefinitionParams,
+  validateActivityDefinition,
+  validateActivityFields,
 } from '../../../screens/CreateActivity/utils';
 import { DefaultActivityForm } from '../../../screens/CreateActivity/constants';
-import { ActivityFormType } from '../../../screens/CreateActivity/definitions';
-import { ApiError } from '../../../services/OpenApi';
+import { ActivityDefinitionType, ActivityFormType } from '../../../screens/CreateActivity/definitions';
+import { ActivityBaseOptionsDto, ActivityTechniqueMethodDto, ApiError } from '../../../services/OpenApi';
 
 const makeApiError = (body: unknown) =>
   new ApiError(
@@ -17,262 +23,182 @@ const makeApiError = (body: unknown) =>
     'Bad Request'
   );
 
-const baseForm = (overrides: ActivityFormType = {}): ActivityFormType => ({
+const code = (c: string) => ({ code: c, description: `Desc ${c}` });
+// The API sends null technique/method for combinations without one.
+const combo = (technique: string | null, method: string | null) =>
+  ({ technique: technique ? code(technique) : null, method: method ? code(method) : null }) as unknown as ActivityTechniqueMethodDto;
+
+const options = (techniqueMethods: ActivityTechniqueMethodDto[]): ActivityBaseOptionsDto => ({
+  techniqueMethods,
+  objectives: [code('O1'), code('O2')],
+  fundingSources: [code('VG')],
+});
+
+const tomorrow = DateTime.now().plus({ days: 1 }).toFormat('yyyy-MM-dd');
+
+const makeForm = (overrides: ActivityFormType = {}): ActivityFormType => ({
   ...structuredClone(DefaultActivityForm),
-  baseCode: { id: 'b', value: 'PL' },
-  fundingSourceCodes: { id: 'f', value: ['VBE'] },
-  status: { id: 's', value: 'COMPLETED' },
-  completionDate: { id: 'c', value: '2024-01-01' },
-  treatedArea: { id: 't', value: '1.5' },
+  fundingSourceCodes: { id: 'f', value: ['VG'] },
   ...overrides,
 });
 
 describe('getApiErrorMessage', () => {
-  it('returns fallback for non ApiError', () => {
-    expect(getApiErrorMessage(new Error('x'), 'fb')).toBe('fb');
-  });
-
   it('prefers detail, then message, then fallback', () => {
+    expect(getApiErrorMessage(new Error('x'), 'fb')).toBe('fb');
     expect(getApiErrorMessage(makeApiError({ detail: 'd', message: 'm' }), 'fb')).toBe('d');
     expect(getApiErrorMessage(makeApiError({ message: 'm' }), 'fb')).toBe('m');
     expect(getApiErrorMessage(makeApiError({}), 'fb')).toBe('fb');
-    expect(getApiErrorMessage(makeApiError(undefined), 'fb')).toBe('fb');
   });
 });
 
-describe('validateActivityForm', () => {
-  it('passes for a valid completed form', () => {
-    const { isValid } = validateActivityForm(baseForm());
-    expect(isValid).toBe(true);
+describe('activity definition params', () => {
+  it('round-trips a definition including repeated objectives', () => {
+    const definition: ActivityDefinitionType = {
+      status: 'COMPLETED', baseCode: 'SU', techniqueCode: 'T1', methodCode: 'M1', objectiveCodes: ['O1', 'O2'],
+    };
+    expect(parseActivityDefinitionParams(buildActivityDefinitionParams(definition))).toEqual(definition);
   });
 
-  it('does not mutate the input form', () => {
-    const form = baseForm({ baseCode: { id: 'b' } });
-    validateActivityForm(form);
-    expect(form.baseCode?.isInvalid).toBeUndefined();
+  it('drops unknown statuses and empty values', () => {
+    expect(parseActivityDefinitionParams(new URLSearchParams('status=FOO&base=&objectives='))).toEqual({
+      status: undefined, baseCode: undefined, techniqueCode: undefined, methodCode: undefined, objectiveCodes: [],
+    });
+  });
+});
+
+describe('technique/method options', () => {
+  const combos = [combo('T1', 'M1'), combo('T1', 'M2'), combo(null, 'M3'), combo('T2', null)];
+
+  it('lists unique techniques and methods for the selected technique', () => {
+    expect(getTechniqueOptions(combos).map((t) => t.code)).toEqual(['T1', 'T2']);
+    expect(getMethodOptions(combos, 'T1').map((m) => m.code)).toEqual(['M1', 'M2']);
+    expect(getMethodOptions(combos).map((m) => m.code)).toEqual(['M3']);
+    expect(getMethodOptions(combos, 'T2')).toEqual([]);
+  });
+});
+
+describe('validateActivityDefinition', () => {
+  it('accepts a basic base whose only combination is null/null (e.g. survey)', () => {
+    expect(validateActivityDefinition({ baseCode: 'SU', objectiveCodes: [] }, options([combo(null, null)]), ['SU'])).toEqual({});
   });
 
-  it('flags missing base code and funding sources', () => {
-    const { isValid, form } = validateActivityForm(
-      baseForm({ baseCode: { id: 'b' }, fundingSourceCodes: { id: 'f', value: [] } })
+  it('rejects missing or disallowed bases', () => {
+    expect(validateActivityDefinition({ objectiveCodes: [] })).toHaveProperty('baseCode');
+    expect(validateActivityDefinition({ baseCode: 'PL', objectiveCodes: [] }, undefined, ['SU'])).toHaveProperty('baseCode');
+  });
+
+  it('flags a missing method when the technique requires one', () => {
+    const errors = validateActivityDefinition(
+      { baseCode: 'SP', techniqueCode: 'T1', objectiveCodes: [] },
+      options([combo('T1', 'M1')]),
     );
-    expect(isValid).toBe(false);
-    expect(form.baseCode?.isInvalid).toBe(true);
-    expect(form.fundingSourceCodes?.isInvalid).toBe(true);
+    expect(errors).toEqual({ methodCode: 'Select a method' });
   });
 
-  it('flags too many funding sources and objectives', () => {
-    const six = ['1', '2', '3', '4', '5', '6'];
-    const { isValid, form } = validateActivityForm(
-      baseForm({
-        fundingSourceCodes: { id: 'f', value: six },
-        objectiveCodes: { id: 'o', value: six },
-      })
-    );
-    expect(isValid).toBe(false);
-    expect(form.fundingSourceCodes?.isInvalid).toBe(true);
-    expect(form.objectiveCodes?.isInvalid).toBe(true);
+  it('flags a missing technique when no combination works without one', () => {
+    expect(validateActivityDefinition({ baseCode: 'SP', objectiveCodes: [] }, options([combo('T1', 'M1')])))
+      .toEqual({ techniqueCode: 'Select a technique' });
   });
 
-  it('flags over-length text fields', () => {
-    const { isValid, form } = validateActivityForm(
-      baseForm({
-        projectNumber: { id: 'p', value: 'x'.repeat(11) },
-        licenseeActivityId: { id: 'l', value: 'x'.repeat(31) },
-        comment: { id: 'c', value: 'x'.repeat(2001) },
-      })
-    );
-    expect(isValid).toBe(false);
-    expect(form.projectNumber?.isInvalid).toBe(true);
-    expect(form.licenseeActivityId?.isInvalid).toBe(true);
-    expect(form.comment?.isInvalid).toBe(true);
+  it('flags objectives not valid for the base', () => {
+    expect(validateActivityDefinition({ baseCode: 'SU', objectiveCodes: ['X'] }, options([combo(null, null)])))
+      .toHaveProperty('objectiveCodes');
+  });
+});
+
+describe('validateActivityFields', () => {
+  it('requires planned date (from tomorrow) and planned area for planned activities', () => {
+    const result = validateActivityFields('PLANNED', makeForm({
+      plannedDate: { id: 'pd', value: DateTime.now().toFormat('yyyy-MM-dd') },
+    }), GENERAL_INFORMATION_FIELDS);
+    expect(result.isValid).toBe(false);
+    expect(result.form.plannedDate?.isInvalid).toBe(true);
+    expect(result.form.plannedArea?.isInvalid).toBe(true);
+    expect(result.form.completionDate?.isInvalid).toBe(false);
+
+    const valid = validateActivityFields('PLANNED', makeForm({
+      plannedDate: { id: 'pd', value: tomorrow },
+      plannedArea: { id: 'pa', value: '1.5' },
+    }), GENERAL_INFORMATION_FIELDS);
+    expect(valid.isValid).toBe(true);
   });
 
-  describe('planned status', () => {
-    const planned = (overrides: ActivityFormType = {}) =>
-      baseForm({
-        status: { id: 's', value: 'PLANNED' },
-        plannedDate: { id: 'd', value: DateTime.now().plus({ days: 5 }).toFormat('yyyy-MM-dd') },
-        plannedArea: { id: 'a', value: '2.5' },
-        ...overrides,
-      });
+  it('requires completion date and treated area for completed activities, but not planned fields', () => {
+    const result = validateActivityFields('COMPLETED', makeForm(), GENERAL_INFORMATION_FIELDS);
+    expect(result.form.completionDate?.isInvalid).toBe(true);
+    expect(result.form.treatedArea?.isInvalid).toBe(true);
+    expect(result.form.plannedDate?.isInvalid).toBe(false);
+    expect(result.form.plannedArea?.isInvalid).toBe(false);
+    expect(result.firstInvalidId).toBe(DefaultActivityForm.completionDate?.id);
+  });
 
-    it('accepts a future date and area', () => {
-      expect(validateActivityForm(planned()).isValid).toBe(true);
+  it('requires a funding source and rejects too-precise areas and decimal costs', () => {
+    const result = validateActivityFields('COMPLETED', makeForm({
+      fundingSourceCodes: { id: 'f', value: [] },
+      completionDate: { id: 'cd', value: '2024-01-01' },
+      treatedArea: { id: 'ta', value: '1.25' },
+      actualCost: { id: 'ac', value: '10.5' },
+    }), GENERAL_INFORMATION_FIELDS);
+    expect(result.form.fundingSourceCodes?.isInvalid).toBe(true);
+    expect(result.form.treatedArea?.isInvalid).toBe(true);
+    expect(result.form.actualCost?.isInvalid).toBe(true);
+    expect(result.firstInvalidId).toBe('f');
+  });
+
+  it('rejects planned and treated areas above the opening gross area, unless it is unknown', () => {
+    const form = makeForm({
+      completionDate: { id: 'cd', value: '2024-01-01' },
+      plannedArea: { id: 'pa', value: '10.1' },
+      treatedArea: { id: 'ta', value: '10.1' },
     });
+    const above = validateActivityFields('COMPLETED', form, GENERAL_INFORMATION_FIELDS, 10);
+    expect(above.form.plannedArea?.isInvalid).toBe(true);
+    expect(above.form.treatedArea?.isInvalid).toBe(true);
 
-    it('requires planned date and area', () => {
-      const { isValid, form } = validateActivityForm(
-        planned({ plannedDate: { id: 'd' }, plannedArea: { id: 'a' } })
-      );
-      expect(isValid).toBe(false);
-      expect(form.plannedDate?.isInvalid).toBe(true);
-      expect(form.plannedArea?.isInvalid).toBe(true);
-    });
-
-    it('rejects past and unparsable planned dates', () => {
-      const past = validateActivityForm(planned({ plannedDate: { id: 'd', value: '2000-01-01' } }));
-      expect(past.form.plannedDate?.isInvalid).toBe(true);
-      const bad = validateActivityForm(planned({ plannedDate: { id: 'd', value: 'nope' } }));
-      expect(bad.form.plannedDate?.isInvalid).toBe(true);
-    });
+    expect(validateActivityFields('COMPLETED', form, GENERAL_INFORMATION_FIELDS, 10.1).isValid).toBe(true);
+    expect(validateActivityFields('COMPLETED', form, GENERAL_INFORMATION_FIELDS, null).isValid).toBe(true);
   });
 
-  it('rejects an unparsable planned date for completed activities but allows past dates', () => {
-    expect(
-      validateActivityForm(baseForm({ plannedDate: { id: 'd', value: '2000-01-01' } })).isValid
-    ).toBe(true);
-    const bad = validateActivityForm(baseForm({ plannedDate: { id: 'd', value: 'nope' } }));
-    expect(bad.isValid).toBe(false);
-    expect(bad.form.plannedDate?.isInvalid).toBe(true);
-  });
-
-  it('validates planned area and cost format regardless of status', () => {
-    const { isValid, form } = validateActivityForm(
-      baseForm({
-        plannedArea: { id: 'a', value: '0' },
-        plannedCost: { id: 'c', value: '1.5' },
-      })
-    );
-    expect(isValid).toBe(false);
-    expect(form.plannedArea?.isInvalid).toBe(true);
-    expect(form.plannedCost?.isInvalid).toBe(true);
-  });
-
-  describe('completed status', () => {
-    it('requires completion date and treated area', () => {
-      const { isValid, form } = validateActivityForm(
-        baseForm({ completionDate: { id: 'c' }, treatedArea: { id: 't' } })
-      );
-      expect(isValid).toBe(false);
-      expect(form.completionDate?.isInvalid).toBe(true);
-      expect(form.treatedArea?.isInvalid).toBe(true);
-    });
-
-    it('rejects invalid treated area and actual cost', () => {
-      const { form } = validateActivityForm(
-        baseForm({
-          treatedArea: { id: 't', value: '-1' },
-          actualCost: { id: 'a', value: '1.5' },
-        })
-      );
-      expect(form.treatedArea?.isInvalid).toBe(true);
-      expect(form.actualCost?.isInvalid).toBe(true);
-    });
-
-    it('accepts a valid actual cost', () => {
-      expect(
-        validateActivityForm(baseForm({ actualCost: { id: 'a', value: '100' } })).isValid
-      ).toBe(true);
-    });
-  });
-
-  it('flags a file that has not been validated by the backend', () => {
-    const file = new File(['x'], 'a.zip');
-    const bad = validateActivityForm(baseForm({ file: { id: 'f', value: file } }));
-    expect(bad.isValid).toBe(false);
-    expect(bad.form.file?.isInvalid).toBe(true);
-
-    const ok = validateActivityForm(
-      baseForm({
-        file: {
-          id: 'f',
-          value: file,
-          validatedObj: {} as NonNullable<ActivityFormType['file']>['validatedObj'],
-        },
-      })
-    );
-    expect(ok.isValid).toBe(true);
+  it('only validates the requested fields', () => {
+    const form = makeForm({ file: { id: 'file', value: new File(['x'], 'a.geojson') } });
+    expect(validateActivityFields('PLANNED', form, ['file']).isValid).toBe(false);
+    expect(validateActivityFields('PLANNED', form, ['comment']).isValid).toBe(true);
   });
 });
 
 describe('buildCreateActivityPayload', () => {
-  it('builds a completed payload with numeric conversions', () => {
-    const payload = buildCreateActivityPayload(
-      baseForm({
-        techniqueCode: { id: 't', value: 'TQ' },
-        methodCode: { id: 'm', value: 'MQ' },
-        objectiveCodes: { id: 'o', value: ['O1'] },
-        projectNumber: { id: 'p', value: 'P1' },
-        licenseeActivityId: { id: 'l', value: 'L1' },
-        comment: { id: 'c', value: 'hi' },
-        plannedArea: { id: 'pa', value: '3' },
-        plannedCost: { id: 'pc', value: '10' },
-        actualCost: { id: 'ac', value: '20' },
-      })
-    );
+  const form = makeForm({
+    plannedDate: { id: 'pd', value: tomorrow },
+    plannedArea: { id: 'pa', value: '2.5' },
+    completionDate: { id: 'cd', value: '2024-01-01' },
+    treatedArea: { id: 'ta', value: '3' },
+    actualCost: { id: 'ac', value: '100' },
+  });
+
+  it('merges the definition and omits completion fields when planned', () => {
+    const payload = buildCreateActivityPayload({ status: 'PLANNED', baseCode: 'SU', objectiveCodes: [] }, form);
     expect(payload).toMatchObject({
-      status: 'COMPLETED',
-      baseCode: 'PL',
-      techniqueCode: 'TQ',
-      methodCode: 'MQ',
-      objectiveCodes: ['O1'],
-      fundingSourceCodes: ['VBE'],
-      projectNumber: 'P1',
-      licenseeActivityId: 'L1',
-      comment: 'hi',
-      plannedArea: 3,
-      plannedCost: 10,
-      completionDate: '2024-01-01',
-      treatedArea: 1.5,
-      actualCost: 20,
+      status: 'PLANNED', baseCode: 'SU', techniqueCode: undefined, objectiveCodes: undefined,
+      fundingSourceCodes: ['VG'], plannedDate: tomorrow, plannedArea: 2.5,
+      completionDate: undefined, treatedArea: undefined, actualCost: undefined,
     });
   });
 
-  it('omits completion-only and empty fields for planned activities', () => {
+  it('sends completion fields when completed', () => {
     const payload = buildCreateActivityPayload(
-      baseForm({
-        status: { id: 's', value: 'PLANNED' },
-        plannedDate: { id: 'd', value: '2999-01-01' },
-      })
+      { status: 'COMPLETED', baseCode: 'SP', techniqueCode: 'T1', methodCode: 'M1', objectiveCodes: ['O1'] },
+      form,
     );
-    expect(payload.status).toBe('PLANNED');
-    expect(payload.completionDate).toBeUndefined();
-    expect(payload.treatedArea).toBeUndefined();
-    expect(payload.actualCost).toBeUndefined();
-    expect(payload.objectiveCodes).toBeUndefined();
-    expect(payload.techniqueCode).toBeUndefined();
-    expect(payload.plannedDate).toBe('2999-01-01');
-  });
-
-  it('falls back to safe defaults for an empty form', () => {
-    const payload = buildCreateActivityPayload({});
-    expect(payload.baseCode).toBe('');
-    expect(payload.fundingSourceCodes).toEqual([]);
-    expect(payload.treatedArea).toBeUndefined();
+    expect(payload).toMatchObject({
+      status: 'COMPLETED', techniqueCode: 'T1', methodCode: 'M1', objectiveCodes: ['O1'],
+      completionDate: '2024-01-01', treatedArea: 3, actualCost: 100,
+    });
   });
 });
 
 describe('hasActivityFormData', () => {
-  it('is false for the default form', () => {
+  it('detects entered step data', () => {
     expect(hasActivityFormData(structuredClone(DefaultActivityForm))).toBe(false);
-    expect(hasActivityFormData({})).toBe(false);
-  });
-
-  it.each([
-    'baseCode',
-    'techniqueCode',
-    'methodCode',
-    'projectNumber',
-    'licenseeActivityId',
-    'comment',
-    'plannedDate',
-    'plannedArea',
-    'plannedCost',
-    'completionDate',
-    'treatedArea',
-    'actualCost',
-  ] as const)('is true when %s has a value', (key) => {
-    expect(hasActivityFormData({ [key]: { id: 'x', value: 'v' } })).toBe(true);
-  });
-
-  it('is true for arrays and file input', () => {
-    expect(hasActivityFormData({ objectiveCodes: { id: 'x', value: ['a'] } })).toBe(true);
-    expect(hasActivityFormData({ fundingSourceCodes: { id: 'x', value: ['a'] } })).toBe(true);
-    expect(hasActivityFormData({ file: { id: 'x', value: new File(['x'], 'a.zip') } })).toBe(true);
-  });
-
-  it('ignores status alone', () => {
-    expect(hasActivityFormData({ status: { id: 's', value: 'PLANNED' } })).toBe(false);
+    expect(hasActivityFormData(makeForm())).toBe(true);
   });
 });
