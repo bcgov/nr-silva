@@ -55,6 +55,9 @@ public class ActivityTreatmentUnitEntity implements Persistable<Long> {
   @Column(name = "actual_treatment_cost")
   private Integer actualTreatmentCost;
 
+  @Column(name = "act_planted_no")
+  private Long actPlantedNo;
+
   @Column(name = "plan_silv_technique_code")
   private String planSilvTechniqueCode;
 

@@ -3,6 +3,7 @@ package ca.bc.gov.restapi.results.postgres.service;
 import static java.nio.charset.StandardCharsets.UTF_8;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.tuple;
 import static org.assertj.core.api.Assertions.within;
 
 import ca.bc.gov.restapi.results.common.exception.NotFoundGenericException;
@@ -12,7 +13,11 @@ import ca.bc.gov.restapi.results.extensions.AbstractTestContainerIntegrationTest
 import ca.bc.gov.restapi.results.extensions.WithMockJwt;
 import ca.bc.gov.restapi.results.postgres.dto.CreateActivityRequestDto;
 import ca.bc.gov.restapi.results.postgres.dto.CreateActivityResponseDto;
+import ca.bc.gov.restapi.results.postgres.dto.CreatePlantingStockDto;
+import ca.bc.gov.restapi.results.postgres.dto.CreatePlantingUnitDto;
 import ca.bc.gov.restapi.results.postgres.enums.ActivityStatus;
+import ca.bc.gov.restapi.results.postgres.enums.PlantingStockIdentificationMethod;
+import ca.bc.gov.restapi.results.postgres.service.CreateActivityService.SpatialUpload;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
 import java.io.IOException;
@@ -51,6 +56,14 @@ class CreateActivityServiceIntegrationTest extends AbstractTestContainerIntegrat
        "coordinates":[[[850000,1500000],[850100,1500000],[850100,1500100],
                         [850000,1500100],[850000,1500000]]]}}]}
       """;
+  // The same size as SQUARE_GEOJSON, touching its east side
+  private static final String ADJACENT_SQUARE_GEOJSON =
+      """
+      {"type":"FeatureCollection","crs":{"properties":{"name":"EPSG:3005"}},
+       "features":[{"type":"Feature","properties":{},"geometry":{"type":"Polygon",
+       "coordinates":[[[850100,1500000],[850200,1500000],[850200,1500100],
+                        [850100,1500100],[850100,1500000]]]}}]}
+      """;
 
   @Autowired private CreateActivityService service;
   @Autowired private OpeningDetailsActivitiesService activitiesService;
@@ -80,6 +93,7 @@ class CreateActivityServiceIntegrationTest extends AbstractTestContainerIntegrat
         new BigDecimal("1500"),
         null,
         null,
+        null,
         null);
   }
 
@@ -99,7 +113,8 @@ class CreateActivityServiceIntegrationTest extends AbstractTestContainerIntegrat
         null,
         LocalDate.now().minusDays(5),
         new BigDecimal("28.5"),
-        new BigDecimal("1200"));
+        new BigDecimal("1200"),
+        null);
   }
 
   private Map<String, Object> activityRow(Long activityId) {
@@ -297,6 +312,7 @@ class CreateActivityServiceIntegrationTest extends AbstractTestContainerIntegrat
             null,
             LocalDate.now().plusDays(3),
             new BigDecimal("5.0"),
+            null,
             null);
 
     Map<String, Object> row = activityRow(service.createActivity(OPENING_ID, request).activityId());
@@ -314,7 +330,7 @@ class CreateActivityServiceIntegrationTest extends AbstractTestContainerIntegrat
         jdbcTemplate.queryForObject(
             "SELECT COUNT(*) FROM silva.activity_treatment_unit", Integer.class);
 
-    CreateActivityRequestDto invalid = planned("PL", "comment");
+    CreateActivityRequestDto invalid = planned("DS", "comment");
 
     assertThatThrownBy(() -> service.createActivity(OPENING_ID, invalid))
         .isInstanceOf(ResponseStatusException.class)
@@ -537,6 +553,7 @@ class CreateActivityServiceIntegrationTest extends AbstractTestContainerIntegrat
             null,
             null,
             null,
+            null,
             null);
 
     assertThatThrownBy(() -> service.createActivity(OPENING_ID, request))
@@ -605,7 +622,7 @@ class CreateActivityServiceIntegrationTest extends AbstractTestContainerIntegrat
   @WithMockJwt(cognitoGroups = {"Submitter_00099999"})
   @DisplayName("Checks access before validating the request")
   void createActivity_forbiddenAndInvalid_forbidden() {
-    CreateActivityRequestDto request = planned("PL", "comment");
+    CreateActivityRequestDto request = planned("DS", "comment");
 
     assertThatThrownBy(() -> service.createActivity(OPENING_ID, request))
         .isInstanceOfSatisfying(
@@ -658,7 +675,7 @@ class CreateActivityServiceIntegrationTest extends AbstractTestContainerIntegrat
     AtomicInteger calls = new AtomicInteger();
     ResponseStatusException rejected =
         new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY, "Virus detected");
-    CreateActivityRequestDto request = planned("PL", "comment");
+    CreateActivityRequestDto request = planned("DS", "comment");
     Supplier<byte[]> reader = failingReader(calls, rejected);
 
     assertThatThrownBy(
@@ -667,5 +684,215 @@ class CreateActivityServiceIntegrationTest extends AbstractTestContainerIntegrat
 
     assertThat(calls).hasValue(1);
     assertThat(activityCount()).isEqualTo(before);
+  }
+
+  private static CreatePlantingStockDto bySeedlot(String lot, long planted, Long beyondLimit) {
+    return new CreatePlantingStockDto(
+        PlantingStockIdentificationMethod.SEEDLOT, lot, null, planted, beyondLimit);
+  }
+
+  private static CreatePlantingStockDto byRequest(String requestId, long planted) {
+    return new CreatePlantingStockDto(
+        PlantingStockIdentificationMethod.REQUEST_ID, null, requestId, planted, null);
+  }
+
+  private static CreateActivityRequestDto planting(
+      String techniqueCode, String methodCode, List<CreatePlantingUnitDto> units) {
+    return new CreateActivityRequestDto(
+        ActivityStatus.PLANNED,
+        "PL",
+        techniqueCode,
+        methodCode,
+        List.of("A"),
+        List.of("BCP"),
+        null,
+        null,
+        null,
+        LocalDate.now().plusDays(30),
+        new BigDecimal("12.5"),
+        null,
+        null,
+        null,
+        null,
+        units);
+  }
+
+  private static SpatialUpload unitFile(String geoJson) {
+    return new SpatialUpload("unit.geojson", () -> geoJson.getBytes(UTF_8));
+  }
+
+  private int plantingUnitCount() {
+    entityManager.flush();
+    return jdbcTemplate.queryForObject("SELECT COUNT(*) FROM silva.planting_unit", Integer.class);
+  }
+
+  @Test
+  @DisplayName("Saves a Planting activity with its units, stocks and the union of the unit maps")
+  void createActivity_planting_savesUnitsStocksAndGeometry() {
+    CreateActivityRequestDto request =
+        planting(
+            "PL",
+            "MACH",
+            List.of(
+                new CreatePlantingUnitDto(
+                    new BigDecimal("3.0"),
+                    1,
+                    List.of(bySeedlot("63155", 500, 20L), byRequest("2010dcr0002", 300))),
+                new CreatePlantingUnitDto(
+                    new BigDecimal("2.5"), 0, List.of(bySeedlot(" v0001 ", 100, null))),
+                new CreatePlantingUnitDto(
+                    new BigDecimal("1.0"), null, List.of(bySeedlot("63155", 50, null)))));
+    List<SpatialUpload> files =
+        List.of(unitFile(ADJACENT_SQUARE_GEOJSON), unitFile(SQUARE_GEOJSON));
+
+    Long id = service.createActivity(OPENING_ID, request, null, files).activityId();
+
+    assertThat(activityRow(id))
+        .containsEntry("silv_base_code", "PL")
+        .containsEntry("act_planted_no", 950L);
+    List<Map<String, Object>> units =
+        jdbcTemplate.queryForList(
+            "SELECT planting_unit_id, results_ind, unit_seq_no, planted_area, "
+                + "ST_XMin(geometry) AS min_x, feature_area "
+                + "FROM silva.planting_unit WHERE activity_treatment_unit_id = ? "
+                + "ORDER BY unit_seq_no",
+            id);
+    assertThat(units)
+        .extracting(
+            row -> row.get("unit_seq_no"),
+            row -> row.get("results_ind"),
+            row -> ((BigDecimal) row.get("planted_area")).toPlainString())
+        .containsExactly(tuple(1, "N", "3.0"), tuple(2, "N", "2.5"), tuple(3, "N", "1.0"));
+    // Each unit keeps its own map: unit 1 the square, unit 2 the adjacent one, unit 3 none
+    assertThat((Double) units.get(0).get("min_x")).isCloseTo(850000, within(1.0));
+    assertThat((Double) units.get(1).get("min_x")).isCloseTo(850100, within(1.0));
+    assertThat(units.get(2)).containsEntry("min_x", null).containsEntry("feature_area", null);
+
+    Object unit1 = units.get(0).get("planting_unit_id");
+    Object unit2 = units.get(1).get("planting_unit_id");
+    Object unit3 = units.get(2).get("planting_unit_id");
+    List<Map<String, Object>> stocks =
+        jdbcTemplate.queryForList(
+            "SELECT * FROM silva.planting_rslt WHERE activity_treatment_unit_id = ? "
+                + "ORDER BY plant_rslt_seq_no",
+            id);
+    assertThat(stocks)
+        .extracting(
+            row -> row.get("plant_rslt_seq_no"),
+            row -> row.get("planting_unit_id"),
+            row -> row.get("results_ind"),
+            row -> row.get("silv_tree_species_code"),
+            row -> row.get("number_planted"),
+            row -> row.get("planted_no_beyond_xfer_limit"),
+            row -> row.get("seedlot_number"),
+            row -> row.get("veg_lot_id"),
+            row -> row.get("request_skey"),
+            row -> row.get("item_id"),
+            row -> row.get("climate_based_seed_xfer_ind"))
+        .containsExactly(
+            tuple(1, unit1, "N", "PLI", 500L, 20L, "63155", null, null, null, "N"),
+            tuple(2, unit1, "N", "SX", 300L, null, "63121", null, 266434L, "A", "N"),
+            tuple(3, unit2, "N", "ACT", 100L, null, null, "V0001", null, null, "N"),
+            tuple(4, unit3, "N", "PLI", 50L, null, "63155", null, null, null, "N"));
+
+    Map<String, Object> geometry =
+        jdbcTemplate.queryForMap(
+            "SELECT ST_GeometryType(geometry) AS type, ST_IsValid(geometry) AS valid, "
+                + "feature_area FROM silva.activity_treatment_geometry "
+                + "WHERE activity_treatment_unit_id = ?",
+            id);
+    // The two touching unit maps are dissolved into one valid polygon
+    assertThat(geometry).containsEntry("type", "ST_Polygon").containsEntry("valid", true);
+    assertThat((BigDecimal) geometry.get("feature_area"))
+        .isCloseTo(new BigDecimal("2.0"), within(new BigDecimal("0.1")));
+  }
+
+  @Test
+  @DisplayName("Saves a Planting activity that plants no trees without planting units")
+  void createActivity_plantingWithoutTrees_savesNoUnits() {
+    int unitsBefore = plantingUnitCount();
+
+    Long id = service.createActivity(OPENING_ID, planting("SE", "CONE", null)).activityId();
+
+    assertThat(activityRow(id))
+        .containsEntry("silv_base_code", "PL")
+        .containsEntry("act_planted_no", null);
+    assertThat(plantingUnitCount()).isEqualTo(unitsBefore);
+  }
+
+  @Test
+  @DisplayName("Saves nothing when a planting stock lot is unknown or repeated in its unit")
+  void createActivity_plantingInvalidLots_savesNothing() {
+    int before = activityCount();
+    CreateActivityRequestDto request =
+        planting(
+            "PL",
+            "MACH",
+            List.of(
+                new CreatePlantingUnitDto(
+                    new BigDecimal("1.0"),
+                    null,
+                    List.of(
+                        bySeedlot("99999", 10, null),
+                        bySeedlot("63155", 10, null),
+                        byRequest("2010DCR0001", 10)))));
+
+    assertThatThrownBy(() -> service.createActivity(OPENING_ID, request))
+        .isInstanceOfSatisfying(
+            ResponseStatusException.class,
+            e ->
+                assertThat(e.getReason())
+                    .contains(
+                        "plantingUnits[0].stocks[0].seedlotNumber: "
+                            + "seedlot 99999 was not found in SPAR")
+                    .contains(
+                        "plantingUnits[0].stocks[2].requestId: lot 63155 is already used by "
+                            + "plantingUnits[0].stocks[1] of the same planting unit"));
+    assertThat(activityCount()).isEqualTo(before);
+  }
+
+  @Test
+  @DisplayName("Saves nothing when the maps of two planting units overlap")
+  void createActivity_overlappingUnitMaps_savesNothing() {
+    int before = activityCount();
+    CreateActivityRequestDto request =
+        planting(
+            "PL",
+            "MACH",
+            List.of(
+                new CreatePlantingUnitDto(
+                    new BigDecimal("1.0"), 0, List.of(bySeedlot("63155", 10, null))),
+                new CreatePlantingUnitDto(
+                    new BigDecimal("1.0"), 1, List.of(bySeedlot("63599", 10, null)))));
+    List<SpatialUpload> files = List.of(unitFile(SQUARE_GEOJSON), unitFile(SQUARE_GEOJSON));
+
+    assertThatThrownBy(() -> service.createActivity(OPENING_ID, request, null, files))
+        .isInstanceOfSatisfying(
+            ResponseStatusException.class,
+            e ->
+                assertThat(e.getReason())
+                    .isEqualTo("plantingUnits[1]: map overlaps the map of plantingUnits[0]"));
+    assertThat(activityCount()).isEqualTo(before);
+  }
+
+  @Test
+  @DisplayName("Reports an invalid planting unit map against its unit")
+  void createActivity_invalidUnitMap_reportedForTheUnit() {
+    CreateActivityRequestDto request =
+        planting(
+            "PL",
+            "MACH",
+            List.of(
+                new CreatePlantingUnitDto(
+                    new BigDecimal("1.0"), 0, List.of(bySeedlot("63155", 10, null)))));
+    List<SpatialUpload> files = List.of(unitFile("not a spatial file"));
+
+    assertThatThrownBy(() -> service.createActivity(OPENING_ID, request, null, files))
+        .isInstanceOfSatisfying(
+            ResponseStatusException.class,
+            e -> {
+              assertThat(e.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+              assertThat(e.getReason()).startsWith("plantingUnits[0]: ");
+            });
   }
 }
