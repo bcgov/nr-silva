@@ -130,11 +130,6 @@
                                     <td>null</td>
                                     <td>
                                         <table border='0' cellspacing='0' cellpadding='0'>
-                                            <tr>
-                                                <td title="planting_rslt.[request_skey, item_id] references request_item.[request_skey, item_id] via pr_sparri_fk"><a href='planting_rslt.html'>planting_rslt</a><span class='relatedKey'>.request_skey</span></td>
-                                                <td class="constraint detail">pr_sparri_fk</td>
-                                                <td class="constraint detail"><span title='Restrict delete:&#10;Parent cannot be deleted if children exist'>R</span></td>
-                                            </tr>
                                         </table>
                                     </td>
                                     <td>
@@ -152,11 +147,6 @@
                                     <td>null</td>
                                     <td>
                                         <table border='0' cellspacing='0' cellpadding='0'>
-                                            <tr>
-                                                <td title="planting_rslt.[request_skey, item_id] references request_item.[request_skey, item_id] via pr_sparri_fk"><a href='planting_rslt.html'>planting_rslt</a><span class='relatedKey'>.item_id</span></td>
-                                                <td class="constraint detail">pr_sparri_fk</td>
-                                                <td class="constraint detail"><span title='Restrict delete:&#10;Parent cannot be deleted if children exist'>R</span></td>
-                                            </tr>
                                         </table>
                                     </td>
                                     <td>
@@ -918,24 +908,13 @@
                                 <h5>Close relationships within degrees of separation</h5>
                                 <ul class="nav nav-tabs pull-left ui-sortable-handle">
                                     <li class="active"><a href="#oneDegreeImg-chart" data-toggle="tab" aria-expanded="true">One</a></li>
-                                    <li class=""><a href="#twodegreesDegreeImg-chart" data-toggle="tab" aria-expanded="true">Two degrees</a></li>
                                 </ul>
                                 <div class="tab-content no-padding">
                                     <div class="chart tab-pane active" id="oneDegreeImg-chart" style="position: relative; overflow-x:auto;">
                                         <map id="oneDegreeRelationshipsDiagram" name="oneDegreeRelationshipsDiagram">
-<area shape="rect" id="node1" href="planting_rslt.html" target="_top" title="planting_rslt" alt="" coords="436,5,721,299">
-<area shape="rect" id="node2" href="request_item.html" target="_top" title="request_item" alt="" coords="5,149,392,1421">
+<area shape="rect" id="node1" href="request_item.html" target="_top" title="request_item" alt="" coords="5,5,392,1277">
 </map>
                                         <a name='diagram'><img id="oneDegreeImg" src="../diagrams/tables/request_item.1degree.png" usemap="#oneDegreeRelationshipsDiagram" class="diagram" border="0" align="left"></a>
-                                    </div>
-                                    <div class="chart tab-pane " id="twodegreesDegreeImg-chart" style="position: relative; overflow-x:auto;">
-                                        <map id="twoDegreesRelationshipsDiagram" name="twoDegreesRelationshipsDiagram">
-<area shape="rect" id="node1" href="activity_treatment_unit.html" target="_top" title="activity_treatment_unit" alt="" coords="363,8,631,96">
-<area shape="rect" id="node2" href="silv_tree_species_code.html" target="_top" title="silv_tree_species_code" alt="" coords="5,43,260,131">
-<area shape="rect" id="node3" href="planting_rslt.html" target="_top" title="planting_rslt" alt="" coords="735,5,1020,299">
-<area shape="rect" id="node4" href="request_item.html" target="_top" title="request_item" alt="" coords="304,149,691,1421">
-</map>
-                                        <a name='diagram'><img id="twodegreesDegreeImg" src="../diagrams/tables/request_item.2degrees.png" usemap="#twoDegreesRelationshipsDiagram" class="diagram" border="0" align="left"></a>
                                     </div>
                                 </div>
                             </div>

@@ -76,9 +76,9 @@ digraph "twoDegreesRelationshipsDiagram" {
   "opening_tenure_association_history":"elipses":w -> "cut_block_open_admin":"cut_block_open_admin_id":e [arrowhead=none dir=back arrowtail=crowodot];
   "opening_tenure_association_history":"elipses":w -> "opening":"opening_id":e [arrowhead=none dir=back arrowtail=crowodot];
   "planting_rslt":"activity_treatment_unit_id":w -> "activity_treatment_unit":"activity_treatment_unit_id.type":e [arrowhead=none dir=back arrowtail=crowodot];
-  "planting_rslt":"item_id":w -> "request_item":"elipses":e [arrowhead=none dir=back arrowtail=crowodot];
-  "planting_rslt":"request_skey":w -> "request_item":"elipses":e [arrowhead=none dir=back arrowtail=crowodot];
+  "planting_rslt":"planting_unit_id":w -> "planting_unit":"planting_unit_id":e [arrowhead=none dir=back arrowtail=crowodot];
   "planting_rslt":"silv_tree_species_code":w -> "silv_tree_species_code":"silv_tree_species_code":e [arrowhead=none dir=back arrowtail=crowodot];
+  "planting_unit":"activity_treatment_unit_id":w -> "activity_treatment_unit":"activity_treatment_unit_id.type":e [arrowhead=none dir=back arrowtail=crowodot];
   "prov_forest_use":"elipses":w -> "org_unit":"org_unit_no":e [arrowhead=none dir=back arrowtail=crowodot];
   "prov_forest_use":"elipses":w -> "org_unit":"org_unit_no":e [arrowhead=none dir=back arrowtail=crowodot];
   "results_electronic_submission":"client_locn_code":w -> "client_location":"elipses":e [arrowhead=none dir=back arrowtail=crowodot];
@@ -204,7 +204,7 @@ digraph "twoDegreesRelationshipsDiagram" {
       <TR><TD PORT="update_userid" COLSPAN="2" ALIGN="LEFT"><TABLE BORDER="0" CELLSPACING="0" ALIGN="LEFT"><TR ALIGN="LEFT"><TD ALIGN="LEFT" FIXEDSIZE="TRUE" WIDTH="15" HEIGHT="16"></TD><TD ALIGN="LEFT" FIXEDSIZE="TRUE" WIDTH="192" HEIGHT="16">update_userid</TD></TR></TABLE></TD><TD PORT="update_userid.type" ALIGN="LEFT">varchar[30]</TD></TR>
       <TR><TD PORT="update_timestamp" COLSPAN="2" ALIGN="LEFT"><TABLE BORDER="0" CELLSPACING="0" ALIGN="LEFT"><TR ALIGN="LEFT"><TD ALIGN="LEFT" FIXEDSIZE="TRUE" WIDTH="15" HEIGHT="16"></TD><TD ALIGN="LEFT" FIXEDSIZE="TRUE" WIDTH="192" HEIGHT="16">update_timestamp</TD></TR></TABLE></TD><TD PORT="update_timestamp.type" ALIGN="LEFT">timestamp[22]</TD></TR>
       <TR><TD PORT="revision_count" COLSPAN="2" ALIGN="LEFT"><TABLE BORDER="0" CELLSPACING="0" ALIGN="LEFT"><TR ALIGN="LEFT"><TD ALIGN="LEFT" FIXEDSIZE="TRUE" WIDTH="15" HEIGHT="16"></TD><TD ALIGN="LEFT" FIXEDSIZE="TRUE" WIDTH="192" HEIGHT="16">revision_count</TD></TR></TABLE></TD><TD PORT="revision_count.type" ALIGN="LEFT">int4[10]</TD></TR>
-      <TR><TD ALIGN="LEFT" BGCOLOR="#ffffff">&lt; 24</TD><TD ALIGN="RIGHT" BGCOLOR="#ffffff">  </TD><TD ALIGN="RIGHT" BGCOLOR="#ffffff">6 &gt;</TD></TR>
+      <TR><TD ALIGN="LEFT" BGCOLOR="#ffffff">&lt; 24</TD><TD ALIGN="RIGHT" BGCOLOR="#ffffff">  </TD><TD ALIGN="RIGHT" BGCOLOR="#ffffff">7 &gt;</TD></TR>
     </TABLE>>
     URL="activity_treatment_unit.html"
     target="_top"
@@ -481,11 +481,22 @@ digraph "twoDegreesRelationshipsDiagram" {
     <TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" BGCOLOR="#ffffff">
       <TR><TD COLSPAN="3"  BGCOLOR="#f5f5f5"><TABLE BORDER="0" CELLSPACING="0"><TR><TD ALIGN="LEFT" FIXEDSIZE="TRUE" WIDTH="75" HEIGHT="16"><B>planting_rslt</B></TD><TD ALIGN="RIGHT">[table]</TD></TR></TABLE></TD></TR>
       <TR><TD PORT="elipses" COLSPAN="3" ALIGN="LEFT">...</TD></TR>
-      <TR><TD ALIGN="LEFT" BGCOLOR="#ffffff">&lt; 4</TD><TD ALIGN="RIGHT" BGCOLOR="#ffffff">  </TD><TD ALIGN="RIGHT" BGCOLOR="#ffffff">  </TD></TR>
+      <TR><TD ALIGN="LEFT" BGCOLOR="#ffffff">&lt; 3</TD><TD ALIGN="RIGHT" BGCOLOR="#ffffff">  </TD><TD ALIGN="RIGHT" BGCOLOR="#ffffff">  </TD></TR>
     </TABLE>>
     URL="planting_rslt.html"
     target="_top"
     tooltip="planting_rslt"
+  ];
+  "planting_unit" [
+   label=<
+    <TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" BGCOLOR="#ffffff">
+      <TR><TD COLSPAN="3"  BGCOLOR="#f5f5f5"><TABLE BORDER="0" CELLSPACING="0"><TR><TD ALIGN="LEFT" FIXEDSIZE="TRUE" WIDTH="79" HEIGHT="16"><B>planting_unit</B></TD><TD ALIGN="RIGHT">[table]</TD></TR></TABLE></TD></TR>
+      <TR><TD PORT="elipses" COLSPAN="3" ALIGN="LEFT">...</TD></TR>
+      <TR><TD ALIGN="LEFT" BGCOLOR="#ffffff">&lt; 1</TD><TD ALIGN="RIGHT" BGCOLOR="#ffffff">  </TD><TD ALIGN="RIGHT" BGCOLOR="#ffffff">1 &gt;</TD></TR>
+    </TABLE>>
+    URL="planting_unit.html"
+    target="_top"
+    tooltip="planting_unit"
   ];
   "prov_forest_use" [
    label=<
@@ -497,17 +508,6 @@ digraph "twoDegreesRelationshipsDiagram" {
     URL="prov_forest_use.html"
     target="_top"
     tooltip="prov_forest_use"
-  ];
-  "request_item" [
-   label=<
-    <TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" BGCOLOR="#ffffff">
-      <TR><TD COLSPAN="3"  BGCOLOR="#f5f5f5"><TABLE BORDER="0" CELLSPACING="0"><TR><TD ALIGN="LEFT" FIXEDSIZE="TRUE" WIDTH="78" HEIGHT="16"><B>request_item</B></TD><TD ALIGN="RIGHT">[table]</TD></TR></TABLE></TD></TR>
-      <TR><TD PORT="elipses" COLSPAN="3" ALIGN="LEFT">...</TD></TR>
-      <TR><TD ALIGN="LEFT" BGCOLOR="#ffffff">  </TD><TD ALIGN="RIGHT" BGCOLOR="#ffffff">  </TD><TD ALIGN="RIGHT" BGCOLOR="#ffffff">2 &gt;</TD></TR>
-    </TABLE>>
-    URL="request_item.html"
-    target="_top"
-    tooltip="request_item"
   ];
   "results_electronic_submission" [
    label=<
