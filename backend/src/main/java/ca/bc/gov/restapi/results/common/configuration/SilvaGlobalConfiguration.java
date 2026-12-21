@@ -8,6 +8,8 @@ import ca.bc.gov.restapi.results.common.dto.ExternalTenureSummary;
 import ca.bc.gov.restapi.results.common.dto.ForestClientAutocompleteResultDto;
 import ca.bc.gov.restapi.results.common.dto.ForestClientDto;
 import ca.bc.gov.restapi.results.common.dto.ForestClientLocationDto;
+import ca.bc.gov.restapi.results.common.dto.SeedlotDetails;
+import ca.bc.gov.restapi.results.common.dto.SparRequestSummary;
 import ca.bc.gov.restapi.results.common.dto.StandardUnitSearchFilterDto;
 import ca.bc.gov.restapi.results.common.dto.StandardUnitSearchResponseDto;
 import ca.bc.gov.restapi.results.common.dto.StockingStandardsSearchFilterDto;
@@ -36,6 +38,7 @@ import ca.bc.gov.restapi.results.common.enums.ForestClientStatusEnum;
 import ca.bc.gov.restapi.results.common.enums.ForestClientTypeEnum;
 import ca.bc.gov.restapi.results.common.enums.OpeningCategoryEnum;
 import ca.bc.gov.restapi.results.common.enums.OpeningStatusEnum;
+import ca.bc.gov.restapi.results.common.enums.SparLotType;
 import ca.bc.gov.restapi.results.common.enums.YesNoEnum;
 import ca.bc.gov.restapi.results.common.exception.ExternalServiceErrorCode;
 import ca.bc.gov.restapi.results.common.projection.activity.OpeningActivityBaseProjection;
@@ -71,6 +74,8 @@ import ca.bc.gov.restapi.results.postgres.dto.CreateActivityRequestDto;
 import ca.bc.gov.restapi.results.postgres.dto.CreateActivityResponseDto;
 import ca.bc.gov.restapi.results.postgres.dto.CreateOpeningRequestDto;
 import ca.bc.gov.restapi.results.postgres.dto.CreateOpeningResponseDto;
+import ca.bc.gov.restapi.results.postgres.dto.CreatePlantingStockDto;
+import ca.bc.gov.restapi.results.postgres.dto.CreatePlantingUnitDto;
 import ca.bc.gov.restapi.results.postgres.dto.CreateStockingStandardRequestDto;
 import ca.bc.gov.restapi.results.postgres.dto.CreateStockingStandardResponseDto;
 import ca.bc.gov.restapi.results.postgres.dto.DashboardFiltersDto;
@@ -79,6 +84,8 @@ import ca.bc.gov.restapi.results.postgres.dto.ExtractedGeoDataDto;
 import ca.bc.gov.restapi.results.postgres.dto.MapsheetDto;
 import ca.bc.gov.restapi.results.postgres.dto.MyRecentActionsRequestsDto;
 import ca.bc.gov.restapi.results.postgres.dto.OpeningsPerYearDto;
+import ca.bc.gov.restapi.results.postgres.dto.SparLotDto;
+import ca.bc.gov.restapi.results.postgres.dto.SparRequestDto;
 import ca.bc.gov.restapi.results.postgres.dto.SpeciesDuplicateConflictDto;
 import ca.bc.gov.restapi.results.postgres.dto.StockingLayerDto;
 import ca.bc.gov.restapi.results.postgres.dto.StockingSpeciesDto;
@@ -99,6 +106,7 @@ import ca.bc.gov.restapi.results.postgres.entity.UserOpeningEntityId;
 import ca.bc.gov.restapi.results.postgres.entity.UserRecentOpeningEntity;
 import ca.bc.gov.restapi.results.postgres.enums.ActivityStatus;
 import ca.bc.gov.restapi.results.postgres.enums.BecValidationErrorCode;
+import ca.bc.gov.restapi.results.postgres.enums.PlantingStockIdentificationMethod;
 import ca.bc.gov.restapi.results.postgres.enums.SpeciesValidationErrorCode;
 import ca.bc.gov.restapi.results.postgres.enums.StockingLayerType;
 import ca.bc.gov.restapi.results.postgres.enums.StockingSpeciesType;
@@ -226,6 +234,9 @@ import org.springframework.http.converter.json.Jackson2ObjectMapperBuilder;
   StockingStandardsCommentSearchResponseDto.class,
   CreateActivityRequestDto.class,
   CreateActivityResponseDto.class,
+  CreatePlantingUnitDto.class,
+  CreatePlantingStockDto.class,
+  PlantingStockIdentificationMethod.class,
   ActivitySpatialUploadResponseDto.class,
   ActivityStatus.class,
   CreateOpeningRequestDto.class,
@@ -241,6 +252,11 @@ import org.springframework.http.converter.json.Jackson2ObjectMapperBuilder;
   ExternalCutBlockDetails.class,
   ExternalTenureSummary.class,
   ExternalServiceErrorCode.class,
+  SeedlotDetails.class,
+  SparRequestSummary.class,
+  SparLotType.class,
+  SparLotDto.class,
+  SparRequestDto.class,
   TenureUpdateItemDto.class,
   TenureUpdateValidationResponseDto.class,
   TenureRemovalValidationResultDto.class,

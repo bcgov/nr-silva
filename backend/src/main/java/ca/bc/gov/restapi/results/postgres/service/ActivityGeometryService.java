@@ -12,12 +12,16 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.SortedMap;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.locationtech.jts.geom.Geometry;
 import org.locationtech.jts.geom.TopologyException;
 import org.locationtech.jts.operation.distance.IndexedFacetDistance;
 import org.locationtech.jts.io.geojson.GeoJsonReader;
+import org.locationtech.jts.operation.union.UnaryUnionOp;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -56,7 +60,56 @@ public class ActivityGeometryService {
     ExtractedGeoDataDto geoData =
         spatialFileService.processSpatialFile(
             fileName, fileBytes, geometry -> validateWithinOpening(openingId, geometry));
-    Geometry geometry3005 = reprojectTo3005(parseFirstFeature(geoData.geoJson()));
+    return measure(reprojectTo3005(parseFirstFeature(geoData.geoJson())));
+  }
+
+  /**
+   * Business rule: the planting units of an activity must not overlap; touching is allowed and a
+   * tolerance applies, see {@link SilvaPostgresConstants#PLANTING_UNIT_OVERLAP_TOLERANCE_METERS}.
+   * The activity geometry is then the union of the unit polygons; the boundary of each unit is kept
+   * with the unit.
+   *
+   * @param unitGeometries the geometry of each planting unit that has a map, by unit position; not
+   *     empty
+   * @return the activity geometry, with the area and perimeter of the union
+   * @throws ResponseStatusException with status 400 listing every pair of overlapping units
+   */
+  public ProcessedGeometry combinePlantingUnits(
+      SortedMap<Integer, ProcessedGeometry> unitGeometries) {
+    double halfTolerance = SilvaPostgresConstants.PLANTING_UNIT_OVERLAP_TOLERANCE_METERS / 2;
+    List<Integer> units = new ArrayList<>(unitGeometries.keySet());
+    // Shrinking both units by half the tolerance leaves only overlaps deeper than the tolerance
+    List<Geometry> cores =
+        units.stream()
+            .map(unit -> unitGeometries.get(unit).geometry().buffer(-halfTolerance))
+            .toList();
+    List<String> errors = new ArrayList<>();
+    for (int later = 1; later < units.size(); later++) {
+      for (int earlier = 0; earlier < later; earlier++) {
+        if (cores.get(later).intersects(cores.get(earlier))) {
+          errors.add(
+              "plantingUnits["
+                  + units.get(later)
+                  + "]: map overlaps the map of plantingUnits["
+                  + units.get(earlier)
+                  + "]");
+        }
+      }
+    }
+    if (!errors.isEmpty()) {
+      throw new ResponseStatusException(HttpStatus.BAD_REQUEST, String.join(", ", errors));
+    }
+
+    // A MultiPolygon whose parts share an edge is invalid, so the units are dissolved; each unit
+    // keeps its own boundary in planting_unit
+    Geometry combined =
+        UnaryUnionOp.union(
+            unitGeometries.values().stream().map(ProcessedGeometry::geometry).toList());
+    combined.setSRID(GeometryReprojectionUtils.SRID_3005);
+    return measure(combined);
+  }
+
+  private ProcessedGeometry measure(Geometry geometry3005) {
     return new ProcessedGeometry(
         geometry3005,
         BigDecimal.valueOf(geometry3005.getArea() / SQUARE_METRES_PER_HECTARE)

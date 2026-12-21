@@ -17,6 +17,8 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.Optional;
+import java.util.SortedMap;
+import java.util.TreeMap;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -24,6 +26,8 @@ import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.locationtech.jts.geom.Geometry;
 import org.locationtech.jts.geom.GeometryFactory;
+import org.locationtech.jts.geom.MultiPolygon;
+import org.locationtech.jts.geom.PrecisionModel;
 import org.locationtech.jts.io.ParseException;
 import org.locationtech.jts.io.WKTReader;
 import org.mockito.ArgumentCaptor;
@@ -156,5 +160,73 @@ class ActivityGeometryServiceProcessTest {
     assertThat(entity.getEntryUserId()).isEqualTo("IDIR\\USER");
     assertThat(entity.getUpdateTimestamp()).isEqualTo(now);
     assertThat(entity.getRevisionCount()).isEqualTo(1);
+  }
+
+  private static SortedMap<Integer, ProcessedGeometry> units(String... unitWkts)
+      throws ParseException {
+    WKTReader reader = new WKTReader(new GeometryFactory(new PrecisionModel(), 3005));
+    SortedMap<Integer, ProcessedGeometry> units = new TreeMap<>();
+    for (int unit = 0; unit < unitWkts.length; unit++) {
+      if (unitWkts[unit] != null) {
+        units.put(
+            unit,
+            new ProcessedGeometry(reader.read(unitWkts[unit]), BigDecimal.ONE, BigDecimal.ONE));
+      }
+    }
+    return units;
+  }
+
+  @Test
+  @DisplayName("Dissolves touching planting units into one valid geometry")
+  void combinePlantingUnits_touching_returnsValidUnion() throws ParseException {
+    SortedMap<Integer, ProcessedGeometry> units =
+        units(
+            "POLYGON((0 0, 100 0, 100 100, 0 100, 0 0))",
+            null,
+            "MULTIPOLYGON(((100 0, 200 0, 200 100, 100 100, 100 0)),"
+                + "((300 0, 400 0, 400 100, 300 100, 300 0)))");
+
+    ProcessedGeometry combined = service.combinePlantingUnits(units);
+
+    // The two touching squares become one 200 m x 100 m part; the separate square stays apart
+    assertThat(combined.geometry().isValid()).isTrue();
+    assertThat(combined.geometry()).isInstanceOf(MultiPolygon.class);
+    assertThat(combined.geometry().getNumGeometries()).isEqualTo(2);
+    assertThat(combined.geometry().getSRID()).isEqualTo(3005);
+    assertThat(combined.area()).isEqualByComparingTo("3.0000").hasScaleOf(4);
+    assertThat(combined.perimeter()).isEqualByComparingTo("1000.0000");
+  }
+
+  @Test
+  @DisplayName("Allows planting units that cross by less than the tolerance")
+  void combinePlantingUnits_overlapWithinTolerance_allowed() throws ParseException {
+    SortedMap<Integer, ProcessedGeometry> units =
+        units(
+            "POLYGON((0 0, 100 0, 100 100, 0 100, 0 0))",
+            "POLYGON((99 0, 199 0, 199 100, 99 100, 99 0))");
+
+    Geometry combined = service.combinePlantingUnits(units).geometry();
+
+    assertThat(combined.isValid()).isTrue();
+    assertThat(combined.getNumGeometries()).isEqualTo(1);
+  }
+
+  @Test
+  @DisplayName("Rejects planting units that overlap, naming both units")
+  void combinePlantingUnits_overlapping_rejected() throws ParseException {
+    SortedMap<Integer, ProcessedGeometry> units =
+        units(
+            "POLYGON((0 0, 100 0, 100 100, 0 100, 0 0))",
+            "POLYGON((300 0, 400 0, 400 100, 300 100, 300 0))",
+            "POLYGON((50 0, 150 0, 150 100, 50 100, 50 0))");
+
+    assertThatThrownBy(() -> service.combinePlantingUnits(units))
+        .isInstanceOfSatisfying(
+            ResponseStatusException.class,
+            e -> {
+              assertThat(e.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+              assertThat(e.getReason())
+                  .isEqualTo("plantingUnits[2]: map overlaps the map of plantingUnits[0]");
+            });
   }
 }

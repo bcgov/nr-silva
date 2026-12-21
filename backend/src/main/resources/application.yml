@@ -13,7 +13,8 @@ spring:
   servlet:
     multipart:
       max-file-size: 25MB
-      max-request-size: 25MB
+      # Several 25MB spatial files can be sent together (activity planting unit maps)
+      max-request-size: 100MB
   mvc:
     problemdetails:
       enabled: true
@@ -173,6 +174,8 @@ silva:
   integrations:
     tenure:
       provider: ${SILVA_INTEGRATION_TENURE_PROVIDER:mock}
+    spar:
+      provider: ${SILVA_INTEGRATION_SPAR_PROVIDER:mock}
     external-oracle:
       enabled: ${EXTERNAL_ORACLE_ENABLED:true}
       query-timeout: ${EXTERNAL_ORACLE_QUERY_TIMEOUT:5}

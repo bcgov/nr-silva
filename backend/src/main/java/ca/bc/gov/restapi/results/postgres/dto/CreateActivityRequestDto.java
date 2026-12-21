@@ -1,6 +1,7 @@
 package ca.bc.gov.restapi.results.postgres.dto;
 
 import ca.bc.gov.restapi.results.postgres.enums.ActivityStatus;
+import jakarta.validation.Valid;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Digits;
 import jakarta.validation.constraints.NotBlank;
@@ -12,11 +13,11 @@ import java.time.LocalDate;
 import java.util.List;
 
 /**
- * Request body (the {@code data} part) for creating a basic activity under an opening. The opening
- * is given by the request path.
+ * Request body (the {@code data} part) for creating an activity under an opening. The opening is
+ * given by the request path.
  *
  * @param status whether the activity is planned or completed
- * @param baseCode the activity base code; only the basic bases are accepted
+ * @param baseCode the activity base code; only the basic bases and Planting (PL) are accepted
  * @param techniqueCode optional technique code
  * @param methodCode optional method code
  * @param objectiveCodes up to five objective codes
@@ -34,6 +35,7 @@ import java.util.List;
  * @param treatedArea treated area in hectares; required for completed activities and not allowed
  *     for planned ones
  * @param actualCost optional actual cost in whole dollars; not allowed for planned activities
+ * @param plantingUnits the planting units of a Planting (PL) activity; not allowed for other bases
  */
 public record CreateActivityRequestDto(
     @NotNull ActivityStatus status,
@@ -56,4 +58,5 @@ public record CreateActivityRequestDto(
         BigDecimal treatedArea,
     @DecimalMin("0")
         @Digits(integer = 9, fraction = 0, message = "must be a whole number of dollars")
-        BigDecimal actualCost) {}
+        BigDecimal actualCost,
+    List<@NotNull @Valid CreatePlantingUnitDto> plantingUnits) {}

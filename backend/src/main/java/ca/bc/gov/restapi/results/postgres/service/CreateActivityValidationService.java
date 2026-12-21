@@ -35,13 +35,16 @@ import org.springframework.web.server.ResponseStatusException;
 @ConditionalOnProperty(prefix = "server", name = "primary-db", havingValue = "postgres")
 public class CreateActivityValidationService {
 
-  /** Activity bases accepted by the create endpoint; any other base code is rejected. */
+  /** Basic activity bases, which have no information specific to the base. */
   public static final Set<String> BASIC_BASE_CODES =
       Collections.unmodifiableSortedSet(
           new TreeSet<>(
               Set.of(
                   "AU", "BR", "CC", "CM", "EP", "FE", "HC", "HI", "JS", "LB", "PC", "PR", "RC",
                   "RD", "SP", "ST", "SU", "SX")));
+
+  /** Activity bases accepted by the create endpoint; any other base code is rejected. */
+  private static final Set<String> ACCEPTED_BASE_CODES = acceptedBaseCodes();
 
   private static final String COMPLETION_DATE = "completionDate";
   private static final String PLANNED_AREA = "plannedArea";
@@ -54,16 +57,30 @@ public class CreateActivityValidationService {
   private final SilvObjectiveCodePostgresRepository objectiveCodeRepository;
   private final SilvFundSrceCodePostgresRepository fundSrceCodeRepository;
   private final ActivityCodeXrefPostgresRepository xrefRepository;
+  private final PlantingValidationService plantingValidationService;
+
+  private static Set<String> acceptedBaseCodes() {
+    TreeSet<String> codes = new TreeSet<>(BASIC_BASE_CODES);
+    codes.add(PlantingValidationService.PLANTING_BASE_CODE);
+    return Collections.unmodifiableSortedSet(codes);
+  }
 
   /**
-   * Validates the request.
+   * Validates the request and its files, except the lots of planting stock, which are resolved in
+   * SPAR afterwards (see {@link PlantingValidationService#resolveLots}).
    *
    * @param dto the request
    * @param openingGrossArea gross area of the opening in hectares; areas are not checked against
    *     it when null
+   * @param hasActivityFile whether an activity-level spatial file was uploaded
+   * @param unitFileIndexes positions of the uploaded planting unit files that are not empty
    * @throws ResponseStatusException with status 400 listing every violation
    */
-  public void validate(CreateActivityRequestDto dto, BigDecimal openingGrossArea) {
+  public void validate(
+      CreateActivityRequestDto dto,
+      BigDecimal openingGrossArea,
+      boolean hasActivityFile,
+      Set<Integer> unitFileIndexes) {
     List<String> errors = new ArrayList<>();
     if (dto == null) {
       throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "data: must not be null");
@@ -80,6 +97,8 @@ public class CreateActivityValidationService {
     validatePlannedDate(dto, errors);
     validateAreaWithinGrossArea(dto.plannedArea(), PLANNED_AREA, openingGrossArea, errors);
     validateAreaWithinGrossArea(dto.treatedArea(), TREATED_AREA, openingGrossArea, errors);
+    plantingValidationService.validateStructure(
+        dto, hasActivityFile, unitFileIndexes, openingGrossArea, errors);
 
     if (!errors.isEmpty()) {
       throw badRequest(errors);
@@ -134,8 +153,8 @@ public class CreateActivityValidationService {
     if (dto.baseCode() == null || hasError(errors, "baseCode")) {
       return;
     }
-    if (!BASIC_BASE_CODES.contains(dto.baseCode())) {
-      errors.add("baseCode: must be one of " + BASIC_BASE_CODES);
+    if (!ACCEPTED_BASE_CODES.contains(dto.baseCode())) {
+      errors.add("baseCode: must be one of " + ACCEPTED_BASE_CODES);
       return;
     }
     checkInEffect("baseCode", List.of(dto.baseCode()), baseCodeRepository, errors);
