@@ -288,39 +288,27 @@ jobs:
     name: Tests (Frontend)
     if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     runs-on: ubuntu-26.04
-    container:
-      image: mcr.microsoft.com/playwright:v1.64.1-noble
     steps:
-      - name: Fix safe.directory for GitHub Actions
-        run: git config --global --add safe.directory /__w/nr-silva/nr-silva
-      - name: Install unzip
-        run: |
-          apt-get update
-          apt-get install -y unzip
       - uses: bcgov/action-test-and-analyse@8f699e3fd3fadd9a6adf6f4b1f2638ef7ecfefb9 # v2.0.0
         env:
           VITE_ZONE: test
-          VITE_USER_POOLS_ID: ${{ vars.VITE_USER_POOLS_ID }}
-          VITE_USER_POOLS_WEB_CLIENT_ID: ${{ vars.VITE_USER_POOLS_WEB_CLIENT_ID }}
+          VITE_KEYCLOAK_URL: ${{ vars.KEYCLOAK_ISSUER_URI }}
+          VITE_KEYCLOAK_CLIENT_ID: ${{ vars.KEYCLOAK_CLIENT_ID }}
           VITE_BACKEND_URL: http://localhost:8080
-          TEST_BCEID_USERNAME: ${{ secrets.TEST_BCEID_USERNAME }}
-          TEST_BCEID_PASSWORD: ${{ secrets.TEST_BCEID_PASSWORD }}
         with:
           commands: |
             npm ci
-            npx playwright install-deps
-            npx playwright install
-            npm run coverage
+            npm run test:unit
           dir: frontend
           node_version: "24"
           sonar_args: >
             -Dsonar.organization=bcgov-sonarcloud
             -Dsonar.projectKey=nr-silva-frontend
-            -Dsonar.javascript.lcov.reportPaths=.nyc_output/coverage/lcov.info
+            -Dsonar.javascript.lcov.reportPaths=coverage/lcov.info
             -Dsonar.typescript.tsconfigPaths=tsconfig.json
             -Dsonar.sources=src/
-            -Dsonar.exclusions=src/__test__/**,src/__e2e__/**,src/amplifyconfiguration.*,src/**/*.scss,src/**/*.css,src/**/*.d.*,src/setupTests.*,src/services/OpenApi/**
-            -Dsonar.tests=src/__test__/,src/__e2e__/
+            -Dsonar.exclusions=src/__test__/**,src/**/*.scss,src/**/*.css,src/**/*.d.*,src/setupTests.*,src/services/OpenApi/**
+            -Dsonar.tests=src/__test__/
             -Dsonar.project.monorepo.enabled=true
           sonar_token: ${{ secrets.SONAR_TOKEN_FRONTEND }}
           # Only use triggers for PRs

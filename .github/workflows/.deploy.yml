@@ -52,9 +52,8 @@ on:
         description: Deployment model (hybrid or postgres)
         default: "hybrid"
         type: string
-      # FAM route: only used for PR deploys, not needed for test/prod since those use static routes
-      fam_route:
-        description: FAM route for frontend; only needed for PR deployments
+      frontend_route:
+        description: Optional frontend route override (defaults to target)
         required: false
         type: string
 
@@ -71,28 +70,9 @@ jobs:
     environment: ${{ inputs.environment }}
     outputs:
       allowed_origins: ${{ steps.allowed_origins.outputs.allowed_origins }}
-      route: ${{ steps.route.outputs.route }}
       run_tests: ${{ steps.deploy.outputs.triggered }}
     runs-on: ubuntu-26.04
     steps:
-      - name: FAM routing
-        id: route
-        run: |
-          if [ "${{ github.event_name }}" = "pull_request" ]; then
-            if [ -n "${{ inputs.fam_route }}" ]; then
-              echo "route=${{ inputs.fam_route }}" >> "$GITHUB_OUTPUT"
-            else
-              echo "FAM route is required for pull request deployments but was not provided."
-              exit 1
-            fi
-          else
-            if [ -n "${{ inputs.fam_route }}" ]; then
-              echo "route=${{ inputs.fam_route }}" >> "$GITHUB_OUTPUT"
-            else
-              echo "route=${{ inputs.target }}" >> "$GITHUB_OUTPUT"
-            fi
-          fi
-
       - name: ALLOWED_ORIGINS
         id: allowed_origins
         run: |
@@ -100,7 +80,7 @@ jobs:
           if [ -n "${{ inputs.allowed_origins }}" ]; then
             echo "allowed_origins=${{ inputs.allowed_origins }}" >> "$GITHUB_OUTPUT"
           else
-            echo "allowed_origins=https://${{ github.event.repository.name }}-${{ inputs.fam_route }}-frontend.apps.silver.devops.gov.bc.ca" >> "$GITHUB_OUTPUT"
+            echo "allowed_origins=https://${{ github.event.repository.name }}-${{ inputs.frontend_route || inputs.target }}-frontend.apps.silver.devops.gov.bc.ca" >> "$GITHUB_OUTPUT"
           fi
 
       - name: OpenShift Init
@@ -122,8 +102,8 @@ jobs:
             -p S3_BUCKET='${{ secrets.S3_BUCKET }}'
             -p S3_ACCESS_KEY='${{ secrets.S3_ACCESS_KEY }}'
             -p S3_SECRET_KEY='${{ secrets.S3_SECRET_KEY }}'
-            -p VITE_USER_POOLS_WEB_CLIENT_ID=${{ vars.VITE_USER_POOLS_WEB_CLIENT_ID }}
-            -p VITE_USER_POOLS_ID=${{ vars.VITE_USER_POOLS_ID }}
+            -p VITE_KEYCLOAK_URL=${{ vars.KEYCLOAK_ISSUER_URI }}
+            -p VITE_KEYCLOAK_CLIENT_ID=${{ vars.KEYCLOAK_CLIENT_ID }}
           triggers: ${{ inputs.triggers }}
 
   deploy:
@@ -144,12 +124,7 @@ jobs:
             file: backend/openshift.deploy.yml
             overwrite: true
             parameters: -p DB_POOL_MAX_SIZE=1
-              -p AWS_COGNITO_ISSUER_URI=https://cognito-idp.${{ vars.AWS_REGION }}.amazonaws.com/${{ vars.VITE_USER_POOLS_ID }}
-              -p DASHBOARD_JOB_IDIR_USERS=${{ vars.DASHBOARD_JOB_IDIR_USERS }}
-              -p WMS_LAYERS_WHITELIST_USERS=${{ vars.WMS_LAYERS_WHITELIST_USERS }}
               -p ALLOWED_ORIGINS=${{ needs.init.outputs.allowed_origins }}
-              -p CLAMAV_PORT=${{ vars.CLAMAV_PORT || '3310' }}
-              -p CLAMAV_FAIL_OPEN=${{ vars.CLAMAV_FAIL_OPEN || 'false' }}
               -p CPU_REQUEST=${{ inputs.backend_cpu_request }}
               -p MIN_REPLICAS=${{ inputs.backend_min_replicas }}
               -p MAX_REPLICAS=${{ inputs.backend_max_replicas }}
@@ -161,7 +136,7 @@ jobs:
             overwrite: true
             parameters: -p MIN_REPLICAS=1
               -p MAX_REPLICAS=1
-              -p FAM_ROUTE=${{ needs.init.outputs.route }}
+              -p FRONTEND_ROUTE=${{ inputs.frontend_route || inputs.target }}
               -p DEPLOYMENT_MODEL=${{ inputs.deployment_model }}
     steps:
       - uses: bcgov/action-deployer-openshift@e2d60eb9cacceb89c3b97d8dcf0a2c460eea5eab # v4.2.3
@@ -172,6 +147,8 @@ jobs:
           oc_server: ${{ vars.OC_SERVER }}
           oc_token: ${{ secrets.OC_TOKEN }}
           overwrite: ${{ matrix.overwrite }}
-          parameters: -p ZONE=${{ inputs.target }} -p TAG=${{ inputs.tag }} ${{ matrix.parameters }}${{ matrix.name == 'backend' && format(' -p CLAMAV_HOST={0}', vars.CLAMAV_HOST) || '' }}
+          # Environment-scoped vars are not available in strategy.matrix (it falls back to repo-level
+          # values, e.g. dev Keycloak in test/prod), so environment-dependent vars must be read here.
+          parameters: -p ZONE=${{ inputs.target }} -p TAG=${{ inputs.tag }} ${{ matrix.parameters }}${{ matrix.name == 'backend' && format(' -p KEYCLOAK_ISSUER_URI={0} -p KEYCLOAK_CLIENT_ID={1} -p DASHBOARD_JOB_IDIR_USERS={2} -p WMS_LAYERS_WHITELIST_USERS={3} -p CLAMAV_HOST={4} -p CLAMAV_PORT={5} -p CLAMAV_FAIL_OPEN={6}', vars.KEYCLOAK_ISSUER_URI, vars.KEYCLOAK_CLIENT_ID, vars.DASHBOARD_JOB_IDIR_USERS, vars.WMS_LAYERS_WHITELIST_USERS, vars.CLAMAV_HOST, vars.CLAMAV_PORT || '3310', vars.CLAMAV_FAIL_OPEN || 'false') || '' }}
           timeout: 15m
           triggers: ${{ inputs.triggers }}
