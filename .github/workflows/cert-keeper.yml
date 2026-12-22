@@ -38,7 +38,7 @@ jobs:
             exit 1
           fi
 
-      - uses: bcgov/actions-openshift/cert-keeper@47805d2fc4e919382757c1fbeb68d39313abe64f # v0.11.0
+      - uses: bcgov/actions-openshift/cert-keeper@4f90febac02688f457ab02f1b596aa069a118280 # v0.13.0
         with:
           hostname: ${{ vars.ROUTE_HOST }}
           route_name: ${{ github.event.repository.name }}-prod-frontend-vanity
