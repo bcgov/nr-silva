@@ -36,6 +36,13 @@ public class ActivityGeometryService {
 
   // Feature class of the activity treatment unit layer in RESULTS
   static final long ACTIVITY_FEATURE_CLASS_SKEY = 2411L;
+
+  /** Subject of the containment error for an activity map. */
+  public static final String ACTIVITY_SUBJECT = "Activity";
+
+  /** Subject of the containment error for a planting unit map. */
+  public static final String PLANTING_UNIT_SUBJECT = "Planting unit";
+
   private static final double SQUARE_METRES_PER_HECTARE = 10_000.0;
 
   private final SpatialFileService spatialFileService;
@@ -53,13 +60,16 @@ public class ActivityGeometryService {
    * @param openingId the opening the activity is created under
    * @param fileName the original file name
    * @param fileBytes the file content, already scanned for viruses
+   * @param subject what the map belongs to, used in the containment error, e.g. {@link
+   *     #ACTIVITY_SUBJECT} or {@link #PLANTING_UNIT_SUBJECT}
    * @return the geometry ready to be saved
    * @throws ResponseStatusException with status 400 when the file is not a valid spatial file
    */
-  public ProcessedGeometry process(Long openingId, String fileName, byte[] fileBytes) {
+  public ProcessedGeometry process(
+      Long openingId, String fileName, byte[] fileBytes, String subject) {
     ExtractedGeoDataDto geoData =
         spatialFileService.processSpatialFile(
-            fileName, fileBytes, geometry -> validateWithinOpening(openingId, geometry));
+            fileName, fileBytes, geometry -> validateWithinOpening(openingId, geometry, subject));
     return measure(reprojectTo3005(parseFirstFeature(geoData.geoJson())));
   }
 
@@ -124,10 +134,12 @@ public class ActivityGeometryService {
    * treated as a union of its parts. The check passes when the opening has no geometry.
    *
    * @param openingId the opening the activity belongs to
-   * @param geometry3005 the activity geometry in EPSG:3005
-   * @throws ResponseStatusException with status 400 when the activity geometry is out of bounds
+   * @param geometry3005 the activity or planting unit geometry in EPSG:3005
+   * @param subject what the geometry belongs to, used in the error, e.g. {@link
+   *     #ACTIVITY_SUBJECT} or {@link #PLANTING_UNIT_SUBJECT}
+   * @throws ResponseStatusException with status 400 when the geometry is out of bounds
    */
-  public void validateWithinOpening(Long openingId, Geometry geometry3005) {
+  public void validateWithinOpening(Long openingId, Geometry geometry3005, String subject) {
     Geometry opening =
         openingGeometryRepository
             .findById(openingId)
@@ -139,7 +151,8 @@ public class ActivityGeometryService {
     if (isActivityOutsideOpening(openingId, opening, geometry3005)) {
       throw new ResponseStatusException(
           HttpStatus.BAD_REQUEST,
-          "Activity geometry must be within the opening geometry"
+          subject
+              + " geometry must be within the opening geometry"
               + overshootSuffix(opening, geometry3005));
     }
   }

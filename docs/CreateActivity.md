@@ -271,7 +271,7 @@ The sum of the Planting Units' planted areas is not checked against the activity
 
 ### 9.2 Planting Unit Spatial Rules
 
-- The map of each Planting Unit must be within the Opening geometry, with the same rule and tolerance as the activity map (6.3).
+- The map of each Planting Unit must be within the Opening geometry, with the same rule and tolerance as the activity map (6.3). This is checked when the map is uploaded (11.1) and again when the activity is saved.
 - The maps of different Planting Units in the same activity cannot overlap. Touching is allowed. Shared boundaries can cross by a few metres after rounding and vertex thinning, so maps only overlap when one reaches more than 4 m into the other (`PLANTING_UNIT_OVERLAP_TOLERANCE_METERS`).
 
 ### 9.3 Adding and Removing Planting Units
@@ -365,13 +365,23 @@ Planting does not use the activity-level spatial file upload; the endpoint rejec
 
 Instead, a map can be uploaded separately for each Planting Unit.
 
+### 11.1 Validating a Planting Unit Map
+
+Each map is validated as soon as the user selects it, before the activity is saved, with `POST /api/openings/{openingId}/activities/units/spatial/upload` (multipart/form-data, single `file` part, PostgreSQL mode only). Nothing is saved.
+
+- Same checks, order and errors as the activity spatial upload (6.2, 6.3): empty or over 25 MB (400), virus scan (422), unknown opening (404), invalid GeoJSON/GML or not exactly one Polygon/MultiPolygon feature (400), within the Opening geometry with the same tolerance (400, `Planting unit geometry must be within the opening geometry (up to X m outside)`).
+- Returns 202 with the unit geometry in EPSG:4326, its area in hectares and the Opening geometry, same body as the activity spatial upload.
+- Overlaps between Planting Units (9.2) are not checked here; they are checked when the activity is saved.
+
+### 11.2 Saving
+
 When the Planting activity is saved:
 
 1. Each Planting Unit's map is saved with the unit (`silva.planting_unit.geometry`).
 2. Silva dissolves the Planting Unit polygons into their union. A MultiPolygon whose parts share an edge is not a valid geometry, so the units cannot be kept as separate parts of the activity geometry; the boundary of each unit stays with the unit.
 3. The union is saved as the activity-level spatial data, with its area and perimeter. When no Planting Unit has a map, the activity has no spatial data.
 
-### 11.1 Storage
+### 11.3 Storage
 
 - `silva.planting_unit` (migration `V4.0.15`) stores each unit with its position (`unit_seq_no`), planted area and optional polygon, for the planned (`results_ind = 'N'`) or actual (`'Y'`) set of the activity.
 - `silva.planting_rslt` stores each stock, linked to its unit by `planting_unit_id`. Stock recorded by RESULTS has no unit. `plant_rslt_seq_no` numbers the stocks across all units of the activity.
