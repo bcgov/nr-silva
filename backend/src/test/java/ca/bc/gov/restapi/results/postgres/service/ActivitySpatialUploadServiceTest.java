@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
@@ -144,10 +145,44 @@ class ActivitySpatialUploadServiceTest {
             });
     doThrow(new ResponseStatusException(HttpStatus.BAD_REQUEST, "outside"))
         .when(geometryService)
-        .validateWithinOpening(OPENING_ID, rawGeometry);
+        .validateWithinOpening(OPENING_ID, rawGeometry, ActivityGeometryService.ACTIVITY_SUBJECT);
 
     assertThatThrownBy(() -> service.process(OPENING_ID, "activity.geojson", FILE_BYTES))
         .isInstanceOf(ResponseStatusException.class);
     verifyNoInteractions(openingGeometryService);
+  }
+
+  @Test
+  @DisplayName("Checks a planting unit map against the opening with the planting unit label")
+  void processPlantingUnit_checksWithUnitLabel() {
+    when(openingRepository.existsById(OPENING_ID)).thenReturn(true);
+    Geometry rawGeometry = new GeometryFactory().createPoint(new Coordinate(1, 1));
+    when(spatialFileService.processSpatialFile(eq("unit.geojson"), eq(FILE_BYTES), any()))
+        .thenAnswer(
+            invocation -> {
+              Consumer<Geometry> check = invocation.getArgument(2);
+              check.accept(rawGeometry);
+              return activity;
+            });
+    when(openingGeometryService.getOpeningGeometry(OPENING_ID))
+        .thenReturn(openingFeatures(false));
+
+    ActivitySpatialUploadResponseDto response =
+        service.processPlantingUnit(OPENING_ID, "unit.geojson", FILE_BYTES);
+
+    assertThat(response.geometryArea()).isEqualByComparingTo("4.3");
+    verify(geometryService)
+        .validateWithinOpening(
+            OPENING_ID, rawGeometry, ActivityGeometryService.PLANTING_UNIT_SUBJECT);
+  }
+
+  @Test
+  @DisplayName("Fails with not found before processing a planting unit map of an unknown opening")
+  void processPlantingUnit_unknownOpening_notFound() {
+    when(openingRepository.existsById(OPENING_ID)).thenReturn(false);
+
+    assertThatThrownBy(() -> service.processPlantingUnit(OPENING_ID, "unit.geojson", FILE_BYTES))
+        .isInstanceOf(NotFoundGenericException.class);
+    verifyNoInteractions(spatialFileService, geometryService, openingGeometryService);
   }
 }
