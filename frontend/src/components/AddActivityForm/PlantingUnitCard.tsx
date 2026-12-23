@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { Button, Column, Grid, TextInput } from "@carbon/react";
+import { Button, Column, Grid, Layer, TextInput } from "@carbon/react";
 import { Add, ChevronDown, ChevronUp, CropGrowth, TrashCan } from "@carbon/icons-react";
 import RequiredLabel from "@/components/RequiredLabel";
 import SpatialFileUploader from "@/components/common/SpatialFileUploader";
@@ -134,54 +134,61 @@ const PlantingUnitCard = ({
             </Button>
           </Column>
 
+          {/* Layer gives the inputs on the gray unit card Carbon's next field color, so they stay visible. */}
           <Column sm={4} md={8} lg={16}>
-            <SpatialFileUploader
-              id={plantingFieldId(unitIndex, 'file')}
-              label="Upload activity map"
-              file={unit.file}
-              onFileChange={setFile}
-              onFileAdded={onFileAdded}
-              isUploading={isUploading}
-              uploadError={unit.uploadError}
-              onUploadErrorDismiss={() => onChange((prev) => ({ ...prev, uploadError: undefined }))}
-              invalidFileMessage="Remove or replace the invalid activity map"
-              geojson={validated?.geoJson as GeoJSON.FeatureCollection ?? null}
-              openingGeojson={validated?.openingGeoJson as GeoJSON.FeatureCollection ?? null}
-              mapType="activity"
-            />
+            <Layer>
+              <SpatialFileUploader
+                id={plantingFieldId(unitIndex, 'file')}
+                label="Upload activity map"
+                file={unit.file}
+                onFileChange={setFile}
+                onFileAdded={onFileAdded}
+                isUploading={isUploading}
+                uploadError={unit.uploadError}
+                onUploadErrorDismiss={() => onChange((prev) => ({ ...prev, uploadError: undefined }))}
+                invalidFileMessage="Remove or replace the invalid activity map"
+                geojson={validated?.geoJson as GeoJSON.FeatureCollection ?? null}
+                openingGeojson={validated?.openingGeoJson as GeoJSON.FeatureCollection ?? null}
+                mapType="activity"
+              />
+            </Layer>
           </Column>
 
           {validated ? (
             <Column sm={4} md={4} lg={8}>
-              <StatusTextInput
-                id={plantingFieldId(unitIndex, 'mapArea')}
-                labelText="Activity map area (ha)"
-                value={validated.geometryArea ?? ''}
-                helperText="Calculated from the uploaded activity map"
-                status="readonly"
-              />
+              <Layer>
+                <StatusTextInput
+                  id={plantingFieldId(unitIndex, 'mapArea')}
+                  labelText="Activity map area (ha)"
+                  value={validated.geometryArea ?? ''}
+                  helperText="Calculated from the uploaded activity map"
+                  status="readonly"
+                />
+              </Layer>
             </Column>
           ) : null}
           <Column sm={4} md={4} lg={8}>
-            {/* Uncontrolled so the paste guard can rewrite the value; the key remounts it when the map area is applied. */}
-            <TextInput
-              key={`${unit.key}-planted-area-${unit.plantedAreaRevision}`}
-              id={plantedAreaId}
-              labelText={<RequiredLabel htmlFor={plantedAreaId}>Planted area (ha)</RequiredLabel>}
-              defaultValue={unit.plantedArea.value ?? ''}
-              inputMode="decimal"
-              invalid={unit.plantedArea.isInvalid}
-              invalidText={plantedAreaInvalidText()}
-              onKeyDown={(e) => enforceDecimalInputOnKeyDown(e, AREA_MAX_INTEGER_DIGITS, AREA_MAX_DECIMALS)}
-              onPaste={(e) => enforceDecimalInputOnPaste(e.currentTarget, e, AREA_MAX_INTEGER_DIGITS, AREA_MAX_DECIMALS)}
-              onBlur={(e) => {
-                const value = e.target.value || undefined;
-                onChange((prev) => ({
-                  ...prev,
-                  plantedArea: { ...prev.plantedArea, value, isInvalid: exceedsGrossArea(value, openingGrossArea) },
-                }));
-              }}
-            />
+            <Layer>
+              {/* Uncontrolled so the paste guard can rewrite the value; the key remounts it when the map area is applied. */}
+              <TextInput
+                key={`${unit.key}-planted-area-${unit.plantedAreaRevision}`}
+                id={plantedAreaId}
+                labelText={<RequiredLabel htmlFor={plantedAreaId}>Planted area (ha)</RequiredLabel>}
+                defaultValue={unit.plantedArea.value ?? ''}
+                inputMode="decimal"
+                invalid={unit.plantedArea.isInvalid}
+                invalidText={plantedAreaInvalidText()}
+                onKeyDown={(e) => enforceDecimalInputOnKeyDown(e, AREA_MAX_INTEGER_DIGITS, AREA_MAX_DECIMALS)}
+                onPaste={(e) => enforceDecimalInputOnPaste(e.currentTarget, e, AREA_MAX_INTEGER_DIGITS, AREA_MAX_DECIMALS)}
+                onBlur={(e) => {
+                  const value = e.target.value || undefined;
+                  onChange((prev) => ({
+                    ...prev,
+                    plantedArea: { ...prev.plantedArea, value, isInvalid: exceedsGrossArea(value, openingGrossArea) },
+                  }));
+                }}
+              />
+            </Layer>
           </Column>
         </Grid>
       ) : null}

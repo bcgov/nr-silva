@@ -45,10 +45,16 @@
     }
   }
 
+  // Gray unit container holding white stock cards, as in the design.
   .planting-unit-card {
-    background: var(--#{vars.$bcgov-prefix}-layer-02);
-    border: 1px solid var(--#{vars.$bcgov-prefix}-border-subtle-02);
+    background: var(--#{vars.$bcgov-prefix}-layer-01);
+    border: 1px solid var(--#{vars.$bcgov-prefix}-border-subtle-01);
     border-radius: 0.5rem;
+
+    // The map preview defaults to the gray layer, which would vanish on the gray unit.
+    .spatial-file-preview {
+      background-color: var(--#{vars.$bcgov-prefix}-layer-02);
+    }
 
     .planting-unit-header {
       display: flex;
@@ -89,7 +95,7 @@
 
   .planting-stock-card {
     padding: 1.5rem;
-    background: var(--#{vars.$bcgov-prefix}-layer-01);
+    background: var(--#{vars.$bcgov-prefix}-layer-02);
     border: 1px solid var(--#{vars.$bcgov-prefix}-border-subtle-01);
     border-radius: 0.5rem;
 
@@ -122,6 +128,19 @@
       > .#{vars.$bcgov-prefix}--css-grid-column {
         margin-inline: 0;
       }
+
+      // Tiles default to the gray layer; on the white stock card they are white with an outline.
+      .selectable-tile {
+        background-color: var(--#{vars.$bcgov-prefix}-layer-02);
+
+        &:not(.#{vars.$bcgov-prefix}--tile--is-selected) {
+          border: 1px solid var(--#{vars.$bcgov-prefix}-border-subtle-01);
+        }
+
+        &:hover {
+          background-color: var(--#{vars.$bcgov-prefix}-layer-hover-02);
+        }
+      }
     }
 
     .planting-stock-error {
@@ -139,9 +158,11 @@
         flex: 1;
       }
 
-      // Aligns the search button with the input under the label.
-      > .#{vars.$bcgov-prefix}--btn {
-        margin-top: 1.5rem;
+      // Icon-only buttons render inside a tooltip wrapper, so the offset goes on the wrapper. It equals the
+      // Carbon label block (1rem line height + 0.5rem margin), which puts the 2.5rem button level with the
+      // 2.5rem input; top alignment keeps it there when helper or error text grows below the input.
+      > :last-child {
+        margin-block-start: 1.5rem;
       }
     }
   }

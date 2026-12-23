@@ -314,7 +314,7 @@ const CreateActivity = () => {
             </Column>
           ) : null}
 
-          <Column sm={4} md={8} lg={16} xlg={12} max={8}>
+          <Column sm={4} md={8} lg={16} max={10}>
             <AddActivityForm
               openingId={Number(openingId)}
               step={currentStep}
