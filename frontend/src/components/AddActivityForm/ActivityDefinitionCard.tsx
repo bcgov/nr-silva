@@ -1,6 +1,6 @@
 import { Column, DefinitionTooltip } from "@carbon/react";
 import { CardContainer, CardItem, CardTitle } from "@/components/Card";
-import { useActivityOptions, useBasicSilvBaseCodes } from "@/hooks/useActivityCodes";
+import { useActivityOptions, useActivitySilvBaseCodes } from "@/hooks/useActivityCodes";
 import { PLACE_HOLDER, UNIQUE_CHARACTERS_UNICODE } from "@/constants";
 import { CodeDescriptionDto } from "@/services/OpenApi";
 import { ActivityDefinitionType } from "@/screens/CreateActivity/definitions";
@@ -35,7 +35,7 @@ const renderObjectives = (objectives: CodeDescriptionDto[], codes: string[]) => 
 
 /** Summary of the setup-modal choices shown above the wizard steps. */
 const ActivityDefinitionCard = ({ definition }: ActivityDefinitionCardProps) => {
-  const baseCodesQuery = useBasicSilvBaseCodes();
+  const baseCodesQuery = useActivitySilvBaseCodes();
   const optionsQuery = useActivityOptions(definition.baseCode);
   const combinations = optionsQuery.data?.techniqueMethods ?? [];
 

@@ -2,6 +2,7 @@
 /* istanbul ignore file */
 /* tslint:disable */
 /* eslint-disable */
+import type { CreatePlantingUnitDto } from './CreatePlantingUnitDto';
 /**
  * Activity creation request (JSON)
  */
@@ -21,6 +22,7 @@ export type CreateActivityRequestDto = {
     completionDate?: string;
     treatedArea?: number;
     actualCost?: number;
+    plantingUnits?: Array<CreatePlantingUnitDto>;
 };
 export namespace CreateActivityRequestDto {
     export enum status {

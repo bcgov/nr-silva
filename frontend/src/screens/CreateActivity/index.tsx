@@ -6,7 +6,7 @@ import PageTitle from "@/components/PageTitle";
 import AddActivityForm, { ActivityDefinitionCard } from "@/components/AddActivityForm";
 import AddActivityModal from "@/components/Modals/AddActivityModal";
 import LeavePageModal from "@/components/Modals/LeavePageModal";
-import { useActivityOptions, useBasicSilvBaseCodes } from "@/hooks/useActivityCodes";
+import { useActivityOptions, useActivitySilvBaseCodes } from "@/hooks/useActivityCodes";
 import API from "@/services/API";
 import { ApiError } from "@/services/OpenApi";
 import { PLACE_HOLDER } from "@/constants";
@@ -20,9 +20,11 @@ import {
   ACTIVITY_SPECIFICATIONS_FIELDS,
   buildActivityDefinitionParams,
   buildCreateActivityPayload,
+  buildPlantingPayload,
   GENERAL_INFORMATION_FIELDS,
   getApiErrorMessage,
   hasActivityFormData,
+  isPlantingBusy,
   parseActivityDefinitionParams,
   REVIEW_FIELDS,
   validateActivityDefinition,
@@ -50,7 +52,7 @@ const CreateActivity = () => {
   const bypassBlockerRef = useRef(false);
 
   const parsedDefinition = useMemo(() => parseActivityDefinitionParams(searchParams), [searchParams]);
-  const baseCodesQuery = useBasicSilvBaseCodes();
+  const baseCodesQuery = useActivitySilvBaseCodes();
   const optionsQuery = useActivityOptions(parsedDefinition.baseCode);
 
   const isDefinitionLoading = baseCodesQuery.isLoading || (!!parsedDefinition.baseCode && optionsQuery.isLoading);
@@ -123,6 +125,7 @@ const CreateActivity = () => {
       API.ActivityEndpointService.createActivity(Number(openingId), {
         data: buildCreateActivityPayload(activityDefinition, form),
         file: form.file?.value,
+        unitFiles: buildPlantingPayload(activityDefinition, form.plantingUnits).unitFiles,
       }),
     onSuccess: async (res) => {
       bypassBlockerRef.current = true;
@@ -211,7 +214,7 @@ const CreateActivity = () => {
   const validateCurrentStep = () => {
     if (!definition) return false;
     const { isValid, form: validated, firstInvalidId } = validateActivityFields(
-      definition.status,
+      definition,
       form,
       STEP_FIELDS[currentStep] ?? [],
       openingDetailsTombstoneQuery.data?.tombstone?.openingGrossArea,
@@ -249,7 +252,7 @@ const CreateActivity = () => {
 
   // A 401 settles the mutation before the token refresh retries it, so an unresolved file still counts as uploading.
   const isAwaitingFileResult = !!form.file?.value && !form.file.validatedObj && !form.file.isInvalid && !uploadError;
-  const isUploading = fileMutation.isPending || isAwaitingFileResult;
+  const isUploading = fileMutation.isPending || isAwaitingFileResult || isPlantingBusy(form);
   const isLastStep = currentStep === ACTIVITY_STEPS.review;
 
   const handleNext = () => {
@@ -313,6 +316,7 @@ const CreateActivity = () => {
 
           <Column sm={4} md={8} lg={16} xlg={12} max={8}>
             <AddActivityForm
+              openingId={Number(openingId)}
               step={currentStep}
               definition={definition}
               form={form}

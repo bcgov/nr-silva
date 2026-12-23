@@ -10,8 +10,16 @@ import {
   ApiError,
   CodeDescriptionDto,
   CreateActivityRequestDto,
+  CreatePlantingStockDto,
+  CreatePlantingUnitDto,
 } from '@/services/OpenApi';
-import { ActivityDefinitionType, ActivityFormType, ActivityStatusValue } from './definitions';
+import {
+  ActivityDefinitionType,
+  ActivityFormType,
+  ActivityStatusValue,
+  PlantingStockFormType,
+  PlantingUnitFormType,
+} from './definitions';
 import {
   ACTIVITY_DEFINITION_PARAMS,
   AREA_MAX_DECIMALS,
@@ -20,6 +28,10 @@ import {
   COST_MAX_INTEGER_DIGITS,
   LICENSEE_ACTIVITY_ID_MAX_LEN,
   MAX_MULTISELECT_ITEMS,
+  NON_PLANTING_METHOD_CODES,
+  NON_PLANTING_TECHNIQUE_CODES,
+  NUMBER_PLANTED_MAX_DIGITS,
+  PLANTING_BASE_CODE,
   PROJECT_NUMBER_MAX_LEN,
 } from './constants';
 
@@ -160,7 +172,7 @@ export const GENERAL_INFORMATION_FIELDS: ActivityFormField[] = [
   'licenseeActivityId',
 ];
 
-export const ACTIVITY_SPECIFICATIONS_FIELDS: ActivityFormField[] = ['file'];
+export const ACTIVITY_SPECIFICATIONS_FIELDS: ActivityFormField[] = ['file', 'plantingUnits'];
 
 export const REVIEW_FIELDS: ActivityFormField[] = ['comment'];
 
@@ -239,20 +251,30 @@ const setFieldInvalid = <K extends ActivityFormField>(form: ActivityFormType, fi
  * only checked against the opening gross area when it is known.
  */
 export function validateActivityFields(
-  status: ActivityStatusValue,
+  definition: ActivityDefinitionType,
   form: ActivityFormType,
   fields: ActivityFormField[],
   openingGrossArea?: number | null,
 ): { isValid: boolean; form: ActivityFormType; firstInvalidId?: string } {
   const updated = { ...form };
-  const invalidFields = fields.filter((field) => isFieldInvalid(field, status, form, openingGrossArea));
+  const flatFields = fields.filter((field) => field !== 'plantingUnits');
+  const invalidFields = flatFields.filter((field) => isFieldInvalid(field, definition.status, form, openingGrossArea));
 
-  fields.forEach((field) => setFieldInvalid(updated, field, invalidFields.includes(field)));
+  flatFields.forEach((field) => setFieldInvalid(updated, field, invalidFields.includes(field)));
+  let firstInvalidId = invalidFields.map((field) => form[field]?.id).find(Boolean);
+
+  let isPlantingValid = true;
+  if (fields.includes('plantingUnits') && isPlantingDefinition(definition)) {
+    const planting = validatePlantingUnits(definition, form.plantingUnits ?? [], openingGrossArea);
+    updated.plantingUnits = planting.units;
+    isPlantingValid = !planting.firstInvalidId;
+    firstInvalidId ??= planting.firstInvalidId;
+  }
 
   return {
-    isValid: invalidFields.length === 0,
+    isValid: invalidFields.length === 0 && isPlantingValid,
     form: updated,
-    firstInvalidId: invalidFields.map((field) => form[field]?.id).find(Boolean),
+    firstInvalidId,
   };
 }
 
@@ -283,6 +305,7 @@ export function buildCreateActivityPayload(
     completionDate: isPlanned ? undefined : form.completionDate?.value,
     treatedArea: isPlanned ? undefined : toNumber(form.treatedArea?.value),
     actualCost: isPlanned ? undefined : toNumber(form.actualCost?.value),
+    plantingUnits: buildPlantingPayload(definition, form.plantingUnits).plantingUnits,
   };
 }
 
@@ -300,5 +323,211 @@ export function hasActivityFormData(form: ActivityFormType): boolean {
     || form.treatedArea?.value
     || form.actualCost?.value
     || form.file?.value
+    || form.plantingUnits?.some((unit) => !isBlankPlantingUnit(unit))
   );
 }
+
+/* ------------------------------------------------------------------ */
+/* Planting (PL)                                                       */
+/* ------------------------------------------------------------------ */
+
+let plantingKeySequence = 0;
+
+/** Unique React key for a new planting unit or stock. */
+export const newPlantingKey = (kind: 'unit' | 'stock') => `planting-${kind}-${++plantingKeySequence}`;
+
+export const isPlantingDefinition = (definition: Pick<ActivityDefinitionType, 'baseCode'>) =>
+  definition.baseCode === PLANTING_BASE_CODE;
+
+/** False for Planting activities that plant no trees; their units and stocks are optional. */
+export const plantsTrees = (definition: Pick<ActivityDefinitionType, 'techniqueCode' | 'methodCode'>) =>
+  !NON_PLANTING_TECHNIQUE_CODES.has(definition.techniqueCode ?? '')
+  && !NON_PLANTING_METHOD_CODES.has(definition.methodCode ?? '');
+
+/** Card ID of a unit; errors scroll here because a collapsed unit hides its inputs. */
+export const plantingUnitElementId = (unitIndex: number) => `planting-unit-${unitIndex}`;
+
+export const plantingFieldId = (unitIndex: number, field: string, stockIndex?: number) => (
+  stockIndex === undefined
+    ? `${plantingUnitElementId(unitIndex)}-${field}`
+    : `${plantingUnitElementId(unitIndex)}-stock-${stockIndex}-${field}`
+);
+
+export const getTotalPlanted = (unit: PlantingUnitFormType) =>
+  unit.stocks.reduce((total, stock) => total + (Number(stock.numberPlanted.value) || 0), 0);
+
+export const isBlankPlantingStock = (stock: PlantingStockFormType) => !(
+  stock.method.value
+  || stock.seedlotNumber.value
+  || stock.requestId.value
+  || stock.numberPlanted.value
+  || stock.numberBeyondTransferLimit.value
+);
+
+export const isBlankPlantingUnit = (unit: PlantingUnitFormType) =>
+  !unit.plantedArea.value && !unit.file.value && unit.stocks.every(isBlankPlantingStock);
+
+/** The seedlot number or request ID entered for the stock's method. */
+export const getLotInput = (stock: PlantingStockFormType) => (
+  stock.method.value === CreatePlantingStockDto.method.SEEDLOT ? stock.seedlotNumber.value : stock.requestId.value
+)?.trim();
+
+const isLotResolved = (stock: PlantingStockFormType) =>
+  stock.lookup?.status === 'found' && stock.lookup.input === getLotInput(stock);
+
+/**
+ * Position of an earlier stock of the unit that resolved to the same lot. A request counts as its lot,
+ * so a lot cannot be entered twice in a unit, by seedlot or by request ID.
+ */
+export const findDuplicateLotStock = (unit: PlantingUnitFormType, stockIndex: number) => {
+  const stock = unit.stocks[stockIndex];
+  const lot = stock?.lookup?.lot;
+  if (!stock || !lot || !isLotResolved(stock)) return -1;
+  return unit.stocks.findIndex((other, index) => (
+    index < stockIndex
+    && isLotResolved(other)
+    && other.lookup?.lot?.lotType === lot.lotType
+    && other.lookup?.lot?.lotNumber === lot.lotNumber
+  ));
+};
+
+const isWholeNumber = (value: string) => isValidDecimalInput(value, NUMBER_PLANTED_MAX_DIGITS, 0);
+
+const withInvalid = <T>(input: { isInvalid?: boolean; value?: T }, isInvalid: boolean) => ({ ...input, isInvalid });
+
+const validatePlantingStock = (
+  unit: PlantingUnitFormType,
+  stock: PlantingStockFormType,
+  stockIndex: number,
+  plants: boolean,
+): PlantingStockFormType => {
+  const skip = !plants && isBlankPlantingStock(stock);
+  const method = stock.method.value;
+  const isLotInvalid = !isLotResolved(stock) || findDuplicateLotStock(unit, stockIndex) >= 0;
+  const planted = stock.numberPlanted.value;
+  const isPlantedInvalid = !planted || !isWholeNumber(planted) || (plants && Number(planted) === 0);
+  const beyond = stock.numberBeyondTransferLimit.value;
+  const isBeyondInvalid = !!beyond
+    && (!isWholeNumber(beyond) || (!isPlantedInvalid && Number(beyond) > Number(planted)));
+
+  return {
+    ...stock,
+    method: withInvalid(stock.method, !skip && !method),
+    seedlotNumber: withInvalid(stock.seedlotNumber, !skip && method === CreatePlantingStockDto.method.SEEDLOT && isLotInvalid),
+    requestId: withInvalid(stock.requestId, !skip && method === CreatePlantingStockDto.method.REQUEST_ID && isLotInvalid),
+    numberPlanted: withInvalid(stock.numberPlanted, !skip && isPlantedInvalid),
+    numberBeyondTransferLimit: withInvalid(stock.numberBeyondTransferLimit, !skip && isBeyondInvalid),
+  };
+};
+
+export const plantingStockHasError = (stock: PlantingStockFormType) => [
+  stock.method,
+  stock.seedlotNumber,
+  stock.requestId,
+  stock.numberPlanted,
+  stock.numberBeyondTransferLimit,
+].some((input) => input.isInvalid);
+
+export const plantingUnitHasError = (unit: PlantingUnitFormType) =>
+  !!unit.plantedArea.isInvalid || !!unit.file.isInvalid || unit.stocks.some(plantingStockHasError);
+
+const validatePlantingUnit = (
+  unit: PlantingUnitFormType,
+  plants: boolean,
+  openingGrossArea?: number | null,
+): PlantingUnitFormType => {
+  const skip = !plants && isBlankPlantingUnit(unit);
+  const area = unit.plantedArea.value;
+  return {
+    ...unit,
+    plantedArea: withInvalid(
+      unit.plantedArea,
+      !skip && (!area || !isValidArea(area) || exceedsGrossArea(area, openingGrossArea)),
+    ),
+    file: withInvalid(unit.file, !skip && !!unit.file.value && !unit.file.validatedObj),
+    stocks: unit.stocks.map((stock, stockIndex) => validatePlantingStock(unit, stock, stockIndex, plants && !skip)),
+  };
+};
+
+/** Validates every planting unit against the backend's rules, flagging each invalid input. */
+export const validatePlantingUnits = (
+  definition: ActivityDefinitionType,
+  units: PlantingUnitFormType[],
+  openingGrossArea?: number | null,
+): { units: PlantingUnitFormType[]; firstInvalidId?: string } => {
+  const plants = plantsTrees(definition);
+  const validated = units.map((unit) => validatePlantingUnit(unit, plants, openingGrossArea));
+  const firstInvalidIndex = validated.findIndex(plantingUnitHasError);
+  return {
+    units: validated,
+    firstInvalidId: firstInvalidIndex >= 0 ? plantingUnitElementId(firstInvalidIndex) : undefined,
+  };
+};
+
+/**
+ * Builds the planting units of the request and the unit maps to upload with it; a unit references its map by
+ * position in `unitFiles`. Blank units and stocks are left out when the activity plants no trees.
+ */
+export const buildPlantingPayload = (
+  definition: ActivityDefinitionType,
+  units: PlantingUnitFormType[] = [],
+): { plantingUnits?: CreatePlantingUnitDto[]; unitFiles: File[] } => {
+  if (!isPlantingDefinition(definition)) return { plantingUnits: undefined, unitFiles: [] };
+  const plants = plantsTrees(definition);
+  const unitFiles: File[] = [];
+
+  const plantingUnits = units
+    .filter((unit) => plants || !isBlankPlantingUnit(unit))
+    .map((unit): CreatePlantingUnitDto => {
+      let fileIndex: number | undefined;
+      if (unit.file.value && unit.file.validatedObj) {
+        fileIndex = unitFiles.length;
+        unitFiles.push(unit.file.value);
+      }
+      return {
+        plantedArea: Number(unit.plantedArea.value),
+        fileIndex,
+        stocks: unit.stocks
+          .filter((stock) => plants || !isBlankPlantingStock(stock))
+          .map((stock): CreatePlantingStockDto => {
+            const isSeedlot = stock.method.value === CreatePlantingStockDto.method.SEEDLOT;
+            return {
+              method: stock.method.value ?? CreatePlantingStockDto.method.SEEDLOT,
+              seedlotNumber: isSeedlot ? stock.seedlotNumber.value?.trim() : undefined,
+              requestId: isSeedlot ? undefined : stock.requestId.value?.trim(),
+              numberPlanted: Number(stock.numberPlanted.value),
+              numberBeyondTransferLimit: stock.numberBeyondTransferLimit.value
+                ? Number(stock.numberBeyondTransferLimit.value)
+                : undefined,
+            };
+          }),
+      };
+    });
+
+  return { plantingUnits: plantingUnits.length ? plantingUnits : undefined, unitFiles };
+};
+
+/** Whether a unit map is still being validated or a SPAR lookup is still running. */
+export const isPlantingBusy = (form: ActivityFormType) => (form.plantingUnits ?? []).some((unit) => (
+  (!!unit.file.value && !unit.file.validatedObj && !unit.file.isInvalid && !unit.uploadError)
+  || unit.stocks.some((stock) => stock.lookup?.status === 'loading')
+));
+
+export const updatePlantingUnit = (
+  form: ActivityFormType,
+  unitKey: string,
+  update: (unit: PlantingUnitFormType) => PlantingUnitFormType,
+): ActivityFormType => ({
+  ...form,
+  plantingUnits: form.plantingUnits?.map((unit) => (unit.key === unitKey ? update(unit) : unit)),
+});
+
+export const updatePlantingStock = (
+  form: ActivityFormType,
+  unitKey: string,
+  stockKey: string,
+  update: (stock: PlantingStockFormType) => PlantingStockFormType,
+): ActivityFormType => updatePlantingUnit(form, unitKey, (unit) => ({
+  ...unit,
+  stocks: unit.stocks.map((stock) => (stock.key === stockKey ? update(stock) : stock)),
+}));

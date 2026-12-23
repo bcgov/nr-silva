@@ -7,11 +7,12 @@ import {
   queryClientConfig,
   subscribeAuthRefresh,
 } from '@/constants/tanstackConfig';
-import { forceRenew } from '@/services/keycloak';
+import { clearStoredUser, forceRenew } from '@/services/keycloak';
 import { deleteCookie, getCookie, setCookie } from '@/utils/CookieUtils';
 
 vi.mock('@/services/keycloak', () => ({
   forceRenew: vi.fn(),
+  clearStoredUser: vi.fn(() => Promise.resolve()),
 }));
 
 vi.mock('@/utils/CookieUtils', () => ({
@@ -128,7 +129,7 @@ describe('tanstackConfig', () => {
       });
     });
 
-    it('handles refresh failure when forceRenew throws', async () => {
+    it('clears the stored session before sending the user to the landing page', async () => {
       const queryErrorHandler = (
         queryClientConfig.queryCache as unknown as { config: { onError: CacheErrorHandler } }
       ).config.onError;
@@ -143,6 +144,8 @@ describe('tanstackConfig', () => {
 
       await vi.waitFor(() => {
         expect(deleteCookie).toHaveBeenCalledWith(ACCESS_TOKEN_KEY);
+        // Without this, the reload logs the user back in and the next 401 redirects again in a loop.
+        expect(clearStoredUser).toHaveBeenCalled();
         expect(mockQuery.fetch).not.toHaveBeenCalled();
         expect(isAuthRefreshInProgress()).toBe(false);
       });

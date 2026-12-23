@@ -260,7 +260,7 @@ Each Planting Unit contains the following information.
 
 | Field | Requirement | Input | Business rules |
 |---|---|---|---|
-| Planted area | Required | Number, in hectares | Greater than 0, with one decimal. Cannot exceed the Opening's gross area. |
+| Planted area | Required | Number, in hectares | Greater than 0, with one decimal. Cannot exceed the Opening's gross area. When a map is uploaded, its area is shown read-only next to the planted area and becomes the default planted area, which the user can still change (as in Create Opening). |
 | Total planted | Display only | Calculated value | Displays the sum of Number planted across all Planting Stocks in the Planting Unit. |
 | Planting Stocks | Required | Repeatable section | Each Planting Unit must contain at least one Planting Stock, unless the activity plants no trees (9.4). |
 | Activity map | Optional | Spatial file upload | Records the polygon of the Planting Unit (see 11). |

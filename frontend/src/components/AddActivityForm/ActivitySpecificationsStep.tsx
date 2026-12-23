@@ -2,14 +2,20 @@ import React from "react";
 import { Column } from "@carbon/react";
 import StatusTextInput from "@/components/common/StatusTextInput";
 import SpatialFileUploader from "@/components/common/SpatialFileUploader";
-import { useBasicSilvBaseCodes } from "@/hooks/useActivityCodes";
+import { useActivitySilvBaseCodes } from "@/hooks/useActivityCodes";
 import { ActivityDefinitionType, ActivityFormType } from "@/screens/CreateActivity/definitions";
+import { isPlantingDefinition } from "@/screens/CreateActivity/utils";
+import PlantingSpecifications from "./PlantingSpecifications";
 import StepHeader from "./StepHeader";
 
 type ActivitySpecificationsStepProps = {
+  openingId: number;
   definition: ActivityDefinitionType;
   form: ActivityFormType;
   setForm: React.Dispatch<React.SetStateAction<ActivityFormType>>;
+  openingGrossArea?: number | null;
+  showRequiredError?: boolean;
+  onRequiredErrorDismiss?: () => void;
   uploadError?: string;
   onUploadErrorDismiss?: () => void;
   onFileAdded: (file: File) => void;
@@ -17,15 +23,19 @@ type ActivitySpecificationsStepProps = {
 };
 
 const ActivitySpecificationsStep = ({
+  openingId,
   definition,
   form,
   setForm,
+  openingGrossArea,
+  showRequiredError,
+  onRequiredErrorDismiss,
   uploadError,
   onUploadErrorDismiss,
   onFileAdded,
   isUploading,
 }: ActivitySpecificationsStepProps) => {
-  const baseCodesQuery = useBasicSilvBaseCodes();
+  const baseCodesQuery = useActivitySilvBaseCodes();
   const baseDescription = baseCodesQuery.data?.find((base) => base.code === definition.baseCode)?.description;
 
   const setFile = (value?: File, isInvalid = false) => setForm((prev) => ({
@@ -34,6 +44,26 @@ const ActivitySpecificationsStep = ({
   }));
 
   const validated = form.file?.validatedObj;
+
+  if (isPlantingDefinition(definition)) {
+    return (
+      <>
+        <StepHeader
+          title="Activity specifications"
+          subtitle="Add the planting units, stocks and activity map."
+          showRequiredError={showRequiredError}
+          onRequiredErrorDismiss={onRequiredErrorDismiss}
+        />
+        <PlantingSpecifications
+          openingId={openingId}
+          definition={definition}
+          form={form}
+          setForm={setForm}
+          openingGrossArea={openingGrossArea}
+        />
+      </>
+    );
+  }
 
   return (
     <>

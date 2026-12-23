@@ -4,6 +4,13 @@ import { env } from '@/env';
 
 const TOKEN_RENEWAL_THRESHOLD_SECONDS = 60;
 
+// Public dev-realm values (same as docker-compose.yml), used only by `npm run dev` when the env vars are unset.
+const DEV_KEYCLOAK_URL = 'https://dev.loginproxy.gov.bc.ca/auth/realms/standard';
+const DEV_KEYCLOAK_CLIENT_ID = 'silva-6737';
+
+const withDevDefault = (value: string | undefined, devDefault: string) =>
+  value || (import.meta.env.DEV ? devDefault : '');
+
 let userManager: UserManager | null = null;
 let inFlightRenewal: Promise<User | null> | null = null;
 
@@ -16,8 +23,8 @@ export const getUserManager = (): UserManager => {
     const origin = window.location.origin;
 
     userManager = new UserManager({
-      authority: env.VITE_KEYCLOAK_URL ?? '',
-      client_id: env.VITE_KEYCLOAK_CLIENT_ID ?? '',
+      authority: withDevDefault(env.VITE_KEYCLOAK_URL, DEV_KEYCLOAK_URL),
+      client_id: withDevDefault(env.VITE_KEYCLOAK_CLIENT_ID, DEV_KEYCLOAK_CLIENT_ID),
       redirect_uri: `${origin}/authCallback`,
       post_logout_redirect_uri: `${origin}/`,
       response_type: 'code',
@@ -30,6 +37,13 @@ export const getUserManager = (): UserManager => {
   }
 
   return userManager;
+};
+
+/** Removes the stored session so a reload does not log the user straight back in. */
+export const clearStoredUser = async (): Promise<void> => {
+  await getUserManager()
+    .removeUser()
+    .catch(() => undefined);
 };
 
 /**

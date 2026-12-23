@@ -47,7 +47,10 @@ const GeneralInformationStep = ({
   const isPlanned = definition.status === 'PLANNED';
   const isCompleted = definition.status === 'COMPLETED';
 
-  const setValue = <K extends keyof ActivityFormType>(field: K, value: NonNullable<ActivityFormType[K]>['value']) =>
+  const setValue = <K extends Exclude<keyof ActivityFormType, 'plantingUnits'>>(
+    field: K,
+    value: NonNullable<ActivityFormType[K]>['value'],
+  ) =>
     setForm((prev) => ({ ...prev, [field]: { ...prev[field], value, isInvalid: false } }));
 
   const handleDateChange = (field: DateField) => (dates?: Date[]) => setValue(field, formatDatePickerDate(dates));

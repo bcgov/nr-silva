@@ -87,7 +87,7 @@ spring:
         jwt:
           issuer-uri: ${KEYCLOAK_ISSUER_URI:https://dev.loginproxy.gov.bc.ca/auth/realms/standard}
           jwk-set-uri: ${KEYCLOAK_ISSUER_URI:https://dev.loginproxy.gov.bc.ca/auth/realms/standard}/protocol/openid-connect/certs
-          client-id: ${KEYCLOAK_CLIENT_ID:nr-silva}
+          client-id: ${KEYCLOAK_CLIENT_ID:silva-6737}
 
   # Flyway
   flyway:

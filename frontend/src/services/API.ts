@@ -15,7 +15,8 @@ import {
     SearchEndpointService,
     OpeningCreateEndpointService,
     TenureEndpointService,
-    ActivityEndpointService
+    ActivityEndpointService,
+    SparEndpointService
 } from "./OpenApi";
 
 // Clean baseURL
@@ -50,7 +51,8 @@ const serviceConstructors = {
     SearchEndpointService,
     OpeningCreateEndpointService,
     TenureEndpointService,
-    ActivityEndpointService
+    ActivityEndpointService,
+    SparEndpointService
 } as const;
 
 type SilvaApiType = {

@@ -2,7 +2,9 @@ import { describe, it, expect } from 'vitest';
 import { DateTime } from 'luxon';
 import {
   buildActivityDefinitionParams,
+  ACTIVITY_SPECIFICATIONS_FIELDS,
   buildCreateActivityPayload,
+  buildPlantingPayload,
   GENERAL_INFORMATION_FIELDS,
   getApiErrorMessage,
   getMethodOptions,
@@ -12,9 +14,19 @@ import {
   validateActivityDefinition,
   validateActivityFields,
 } from '../../../screens/CreateActivity/utils';
-import { DefaultActivityForm } from '../../../screens/CreateActivity/constants';
-import { ActivityDefinitionType, ActivityFormType } from '../../../screens/CreateActivity/definitions';
-import { ActivityBaseOptionsDto, ActivityTechniqueMethodDto, ApiError } from '../../../services/OpenApi';
+import { createPlantingStock, createPlantingUnit, DefaultActivityForm } from '../../../screens/CreateActivity/constants';
+import {
+  ActivityDefinitionType,
+  ActivityFormType,
+  PlantingStockFormType,
+  PlantingUnitFormType,
+} from '../../../screens/CreateActivity/definitions';
+import {
+  ActivityBaseOptionsDto,
+  ActivityTechniqueMethodDto,
+  ApiError,
+  CreatePlantingStockDto,
+} from '../../../services/OpenApi';
 
 const makeApiError = (body: unknown) =>
   new ApiError(
@@ -35,6 +47,9 @@ const options = (techniqueMethods: ActivityTechniqueMethodDto[]): ActivityBaseOp
 });
 
 const tomorrow = DateTime.now().plus({ days: 1 }).toFormat('yyyy-MM-dd');
+
+const PLANNED_SU: ActivityDefinitionType = { status: 'PLANNED', baseCode: 'SU', objectiveCodes: [] };
+const COMPLETED_SU: ActivityDefinitionType = { status: 'COMPLETED', baseCode: 'SU', objectiveCodes: [] };
 
 const makeForm = (overrides: ActivityFormType = {}): ActivityFormType => ({
   ...structuredClone(DefaultActivityForm),
@@ -108,7 +123,7 @@ describe('validateActivityDefinition', () => {
 
 describe('validateActivityFields', () => {
   it('requires planned date (from tomorrow) and planned area for planned activities', () => {
-    const result = validateActivityFields('PLANNED', makeForm({
+    const result = validateActivityFields(PLANNED_SU, makeForm({
       plannedDate: { id: 'pd', value: DateTime.now().toFormat('yyyy-MM-dd') },
     }), GENERAL_INFORMATION_FIELDS);
     expect(result.isValid).toBe(false);
@@ -116,7 +131,7 @@ describe('validateActivityFields', () => {
     expect(result.form.plannedArea?.isInvalid).toBe(true);
     expect(result.form.completionDate?.isInvalid).toBe(false);
 
-    const valid = validateActivityFields('PLANNED', makeForm({
+    const valid = validateActivityFields(PLANNED_SU, makeForm({
       plannedDate: { id: 'pd', value: tomorrow },
       plannedArea: { id: 'pa', value: '1.5' },
     }), GENERAL_INFORMATION_FIELDS);
@@ -124,7 +139,7 @@ describe('validateActivityFields', () => {
   });
 
   it('requires completion date and treated area for completed activities, but not planned fields', () => {
-    const result = validateActivityFields('COMPLETED', makeForm(), GENERAL_INFORMATION_FIELDS);
+    const result = validateActivityFields(COMPLETED_SU, makeForm(), GENERAL_INFORMATION_FIELDS);
     expect(result.form.completionDate?.isInvalid).toBe(true);
     expect(result.form.treatedArea?.isInvalid).toBe(true);
     expect(result.form.plannedDate?.isInvalid).toBe(false);
@@ -133,7 +148,7 @@ describe('validateActivityFields', () => {
   });
 
   it('requires a funding source and rejects too-precise areas and decimal costs', () => {
-    const result = validateActivityFields('COMPLETED', makeForm({
+    const result = validateActivityFields(COMPLETED_SU, makeForm({
       fundingSourceCodes: { id: 'f', value: [] },
       completionDate: { id: 'cd', value: '2024-01-01' },
       treatedArea: { id: 'ta', value: '1.25' },
@@ -151,18 +166,18 @@ describe('validateActivityFields', () => {
       plannedArea: { id: 'pa', value: '10.1' },
       treatedArea: { id: 'ta', value: '10.1' },
     });
-    const above = validateActivityFields('COMPLETED', form, GENERAL_INFORMATION_FIELDS, 10);
+    const above = validateActivityFields(COMPLETED_SU, form, GENERAL_INFORMATION_FIELDS, 10);
     expect(above.form.plannedArea?.isInvalid).toBe(true);
     expect(above.form.treatedArea?.isInvalid).toBe(true);
 
-    expect(validateActivityFields('COMPLETED', form, GENERAL_INFORMATION_FIELDS, 10.1).isValid).toBe(true);
-    expect(validateActivityFields('COMPLETED', form, GENERAL_INFORMATION_FIELDS, null).isValid).toBe(true);
+    expect(validateActivityFields(COMPLETED_SU, form, GENERAL_INFORMATION_FIELDS, 10.1).isValid).toBe(true);
+    expect(validateActivityFields(COMPLETED_SU, form, GENERAL_INFORMATION_FIELDS, null).isValid).toBe(true);
   });
 
   it('only validates the requested fields', () => {
     const form = makeForm({ file: { id: 'file', value: new File(['x'], 'a.geojson') } });
-    expect(validateActivityFields('PLANNED', form, ['file']).isValid).toBe(false);
-    expect(validateActivityFields('PLANNED', form, ['comment']).isValid).toBe(true);
+    expect(validateActivityFields(PLANNED_SU, form, ['file']).isValid).toBe(false);
+    expect(validateActivityFields(PLANNED_SU, form, ['comment']).isValid).toBe(true);
   });
 });
 
@@ -200,5 +215,105 @@ describe('hasActivityFormData', () => {
   it('detects entered step data', () => {
     expect(hasActivityFormData(structuredClone(DefaultActivityForm))).toBe(false);
     expect(hasActivityFormData(makeForm())).toBe(true);
+  });
+});
+
+describe('planting units', () => {
+  const PLANTING: ActivityDefinitionType = { status: 'PLANNED', baseCode: 'PL', objectiveCodes: [] };
+  // Cone collection plants no trees, so its units and stocks are optional.
+  const CONE_COLLECTION: ActivityDefinitionType = { ...PLANTING, techniqueCode: 'CG' };
+
+  const seedlotStock = (key: string, lotNumber: string, numberPlanted = '20'): PlantingStockFormType => ({
+    ...createPlantingStock(key),
+    method: { value: CreatePlantingStockDto.method.SEEDLOT },
+    seedlotNumber: { value: ` ${lotNumber} ` },
+    lookup: {
+      input: lotNumber,
+      status: 'found',
+      lot: { lotNumber, lotType: 'SEEDLOT', speciesCode: 'AC', speciesDescription: 'Poplar' },
+    },
+    numberPlanted: { value: numberPlanted },
+  });
+
+  const unit = (key: string, stocks: PlantingStockFormType[], plantedArea?: string): PlantingUnitFormType => ({
+    ...createPlantingUnit(key, `${key}-stock`),
+    plantedArea: { value: plantedArea },
+    stocks,
+  });
+
+  const validate = (definition: ActivityDefinitionType, plantingUnits: PlantingUnitFormType[], grossArea?: number) =>
+    validateActivityFields(definition, makeForm({ plantingUnits }), ACTIVITY_SPECIFICATIONS_FIELDS, grossArea);
+
+  it('accepts a complete unit and flags the missing planted area, method and number planted', () => {
+    expect(validate(PLANTING, [unit('u1', [seedlotStock('s1', '63155')], '4.5')]).isValid).toBe(true);
+
+    const result = validate(PLANTING, [unit('u1', [createPlantingStock('s1')])]);
+    expect(result.isValid).toBe(false);
+    expect(result.firstInvalidId).toBe('planting-unit-0');
+    const [validated] = result.form.plantingUnits!;
+    expect(validated!.plantedArea.isInvalid).toBe(true);
+    expect(validated!.stocks[0]!.method.isInvalid).toBe(true);
+    expect(validated!.stocks[0]!.numberPlanted.isInvalid).toBe(true);
+  });
+
+  it('requires the lot to be found in SPAR, once per unit', () => {
+    const notLookedUp = { ...seedlotStock('s1', '63155'), lookup: undefined };
+    expect(validate(PLANTING, [unit('u1', [notLookedUp], '1')]).form.plantingUnits![0]!.stocks[0]!.seedlotNumber.isInvalid).toBe(true);
+
+    const duplicate = validate(PLANTING, [unit('u1', [seedlotStock('s1', '63155'), seedlotStock('s2', '63155')], '1')]);
+    expect(duplicate.form.plantingUnits![0]!.stocks.map((stock) => stock.seedlotNumber.isInvalid)).toEqual([false, true]);
+  });
+
+  it('rejects a planted area above the opening gross area and more stock beyond the transfer limit than planted', () => {
+    const stock = { ...seedlotStock('s1', '63155', '10'), numberBeyondTransferLimit: { value: '11' } };
+    const [validated] = validate(PLANTING, [unit('u1', [stock], '80')], 79.4).form.plantingUnits!;
+    expect(validated!.plantedArea.isInvalid).toBe(true);
+    expect(validated!.stocks[0]!.numberBeyondTransferLimit.isInvalid).toBe(true);
+  });
+
+  it('allows 0 planted and blank units only when the activity plants no trees', () => {
+    const zero = [unit('u1', [seedlotStock('s1', '63155', '0')], '1')];
+    expect(validate(PLANTING, zero).isValid).toBe(false);
+    expect(validate(CONE_COLLECTION, zero).isValid).toBe(true);
+
+    const blank = [unit('u1', [createPlantingStock('s1')])];
+    expect(validate(PLANTING, blank).isValid).toBe(false);
+    expect(validate(CONE_COLLECTION, blank).isValid).toBe(true);
+    expect(buildPlantingPayload(CONE_COLLECTION, blank).plantingUnits).toBeUndefined();
+  });
+
+  it('references each validated unit map by its position in the uploaded files', () => {
+    const map = new File(['{}'], 'unit2.geojson');
+    const withMap = {
+      ...unit('u2', [seedlotStock('s2', 'V1200')], '2'),
+      file: { value: map, validatedObj: { geometryArea: 2, geoJson: {} } },
+    } as PlantingUnitFormType;
+    const requestStock: PlantingStockFormType = {
+      ...seedlotStock('s1', '63155'),
+      method: { value: CreatePlantingStockDto.method.REQUEST_ID },
+      requestId: { value: '2006DCR0001A' },
+      numberBeyondTransferLimit: { value: '5' },
+    };
+
+    const { plantingUnits, unitFiles } = buildPlantingPayload(PLANTING, [unit('u1', [requestStock], '1.5'), withMap]);
+
+    expect(unitFiles).toEqual([map]);
+    expect(plantingUnits).toEqual([
+      {
+        plantedArea: 1.5,
+        fileIndex: undefined,
+        stocks: [{
+          method: 'REQUEST_ID', seedlotNumber: undefined, requestId: '2006DCR0001A', numberPlanted: 20, numberBeyondTransferLimit: 5,
+        }],
+      },
+      {
+        plantedArea: 2,
+        fileIndex: 0,
+        stocks: [{
+          method: 'SEEDLOT', seedlotNumber: 'V1200', requestId: undefined, numberPlanted: 20, numberBeyondTransferLimit: undefined,
+        }],
+      },
+    ]);
+    expect(buildPlantingPayload(PLANNED_SU, [withMap])).toEqual({ plantingUnits: undefined, unitFiles: [] });
   });
 });

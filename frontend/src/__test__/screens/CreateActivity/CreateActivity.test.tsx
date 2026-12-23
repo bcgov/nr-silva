@@ -5,9 +5,10 @@ import { MemoryRouter } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { DateTime } from 'luxon';
 import CreateActivity from '../../../screens/CreateActivity';
-import { ActivityDefinitionType, ActivityFormType } from '../../../screens/CreateActivity/definitions';
+import { ActivityDefinitionType, ActivityFormType, PlantingUnitFormType } from '../../../screens/CreateActivity/definitions';
+import { createPlantingUnit } from '../../../screens/CreateActivity/constants';
 import API from '../../../services/API';
-import { ApiError } from '../../../services/OpenApi';
+import { ApiError, CreatePlantingStockDto } from '../../../services/OpenApi';
 import { showToast } from '../../../utils/Toast';
 
 const mockNavigate = vi.fn();
@@ -28,6 +29,7 @@ vi.mock('../../../services/API', () => ({
     CodesEndpointService: {
       getSilvBaseCodes: vi.fn(() => Promise.resolve([
         { code: 'PL', description: 'Planting' },
+        { code: 'DS', description: 'Direct seeding' },
         { code: 'SU', description: 'Survey' },
         { code: 'SP', description: 'Site Preparation' },
       ])),
@@ -62,6 +64,26 @@ type FormMockProps = {
 };
 
 const mockFile = new File(['{}'], 'activity.geojson');
+const mockUnitFile = new File(['{}'], 'unit.geojson');
+
+/** A complete planting unit with a validated map and a seedlot found in SPAR. */
+const plantingUnit = (lookupStatus: 'found' | 'loading' = 'found'): PlantingUnitFormType => {
+  const unit = createPlantingUnit('unit-1', 'stock-1');
+  return {
+    ...unit,
+    plantedArea: { value: '4.5' },
+    file: { value: mockUnitFile, validatedObj: { geometryArea: 4.5, geoJson: {} } },
+    stocks: [{
+      ...unit.stocks[0]!,
+      method: { value: CreatePlantingStockDto.method.SEEDLOT },
+      seedlotNumber: { value: '63155' },
+      lookup: lookupStatus === 'found'
+        ? { input: '63155', status: 'found', lot: { lotNumber: '63155', lotType: 'SEEDLOT', speciesCode: 'AC', speciesDescription: 'Poplar' } }
+        : { input: '63155', status: 'loading' },
+      numberPlanted: { value: '20' },
+    }],
+  } as PlantingUnitFormType;
+};
 const tomorrow = DateTime.now().plus({ days: 1 }).toFormat('yyyy-MM-dd');
 
 vi.mock('../../../components/AddActivityForm', () => ({
@@ -83,6 +105,8 @@ vi.mock('../../../components/AddActivityForm', () => ({
       >
         fill-valid
       </button>
+      <button onClick={() => setForm((f) => ({ ...f, plantingUnits: [plantingUnit()] }))}>fill-planting</button>
+      <button onClick={() => setForm((f) => ({ ...f, plantingUnits: [plantingUnit('loading')] }))}>start-lookup</button>
       <button onClick={onEditDefinition}>edit-definition</button>
       <span data-testid="uploading">{String(isUploading)}</span>
       <button
@@ -129,8 +153,8 @@ describe('CreateActivity', () => {
     expect(screen.getByTestId('step')).toHaveTextContent('0');
   });
 
-  it('shows the setup modal for a non-basic base and leaves on close', async () => {
-    renderScreen('?status=PLANNED&base=PL');
+  it('shows the setup modal for a base that cannot be created yet and leaves on close', async () => {
+    renderScreen('?status=PLANNED&base=DS');
     await userEvent.click(await screen.findByText('close-modal'));
     expect(mockNavigate).toHaveBeenCalledWith('/openings/123?tab=activities');
     expect(screen.queryByTestId('step')).not.toBeInTheDocument();
@@ -162,9 +186,54 @@ describe('CreateActivity', () => {
     await waitFor(() => expect(API.ActivityEndpointService.createActivity).toHaveBeenCalledWith(123, {
       data: expect.objectContaining({ status: 'PLANNED', baseCode: 'SU', fundingSourceCodes: ['VG'], plannedArea: 2 }),
       file: undefined,
+      unitFiles: [],
     }));
     await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith('/openings/123?tab=activities&activityId=9'));
     expect(showToast.success).toHaveBeenCalledWith('Activity 9 created');
+  });
+
+  it('creates a planting activity with its units and their maps', async () => {
+    vi.mocked(API.ActivityEndpointService.createActivity).mockResolvedValue({ activityId: 10 } as Awaited<ReturnType<typeof API.ActivityEndpointService.createActivity>>);
+    renderScreen('?status=PLANNED&base=PL');
+    await userEvent.click(await screen.findByText('fill-valid'));
+    await userEvent.click(screen.getByText('fill-planting'));
+    await userEvent.click(screen.getByRole('button', { name: 'Next' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Next' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Add activity' }));
+
+    await waitFor(() => expect(API.ActivityEndpointService.createActivity).toHaveBeenCalledWith(123, {
+      data: expect.objectContaining({
+        baseCode: 'PL',
+        plantingUnits: [{
+          plantedArea: 4.5,
+          fileIndex: 0,
+          stocks: [{
+            method: 'SEEDLOT', seedlotNumber: '63155', requestId: undefined, numberPlanted: 20, numberBeyondTransferLimit: undefined,
+          }],
+        }],
+      }),
+      file: undefined,
+      unitFiles: [mockUnitFile],
+    }));
+    await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith('/openings/123?tab=activities&activityId=10'));
+  });
+
+  it('does not leave the planting step while a planting unit is invalid', async () => {
+    renderScreen('?status=PLANNED&base=PL');
+    await userEvent.click(await screen.findByText('fill-valid'));
+    await userEvent.click(screen.getByRole('button', { name: 'Next' }));
+    expect(screen.getByTestId('step')).toHaveTextContent('1');
+
+    await userEvent.click(screen.getByRole('button', { name: 'Next' }));
+    expect(screen.getByTestId('step')).toHaveTextContent('1');
+    expect(screen.getByTestId('required-error')).toHaveTextContent('true');
+  });
+
+  it('waits for SPAR lookups before moving on', async () => {
+    renderScreen('?status=PLANNED&base=PL');
+    await userEvent.click(await screen.findByText('start-lookup'));
+    expect(screen.getByTestId('uploading')).toHaveTextContent('true');
+    expect(screen.getByRole('button', { name: 'Next' })).toBeDisabled();
   });
 
   it('asks before clearing entered data when the base changes', async () => {

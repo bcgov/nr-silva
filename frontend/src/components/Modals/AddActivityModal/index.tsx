@@ -5,7 +5,7 @@ import ModalHead from "@/components/Modals/ModalHead";
 import RequiredLabel from "@/components/RequiredLabel";
 import SelectableTile from "@/components/common/SelectableTile";
 import CappedMultiSelect from "@/components/common/CappedMultiSelect";
-import { useActivityOptions, useBasicSilvBaseCodes } from "@/hooks/useActivityCodes";
+import { useActivityOptions, useActivitySilvBaseCodes } from "@/hooks/useActivityCodes";
 import { CodeDescriptionDto } from "@/services/OpenApi";
 import { codeDescriptionToDisplayText } from "@/utils/multiSelectUtils";
 import { ActivityDefinitionType, ActivityStatusValue } from "@/screens/CreateActivity/definitions";
@@ -69,7 +69,7 @@ const AddActivityModal = ({
     // Only reset when the modal opens; later prop changes must not wipe the user's edits.
   }, [open]);
 
-  const baseCodesQuery = useBasicSilvBaseCodes();
+  const baseCodesQuery = useActivitySilvBaseCodes();
   const optionsQuery = useActivityOptions(definition.baseCode);
 
   const baseCodes = baseCodesQuery.data ?? [];

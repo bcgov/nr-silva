@@ -12,6 +12,7 @@ vi.mock('../../../services/API', () => ({
       getSilvBaseCodes: vi.fn(() => Promise.resolve([
         { code: 'DN', description: 'Disturbance' },
         { code: 'PL', description: 'Planting' },
+        { code: 'DS', description: 'Direct seeding' },
         { code: 'SU', description: 'Survey' },
         { code: 'SP', description: 'Site Preparation' },
       ])),
@@ -54,12 +55,13 @@ describe('AddActivityModal', () => {
       Promise.resolve(base === 'SU' ? surveyOptions : sitePrepOptions) as ReturnType<typeof API.ActivityEndpointService.getActivityOptions>);
   });
 
-  it('only offers basic bases, including survey and site preparation', async () => {
+  it('offers basic bases and planting, but not direct seeding or disturbances', async () => {
     renderModal();
     await userEvent.click(await screen.findByRole('combobox', { name: /Base/ }));
     expect(screen.getByRole('option', { name: /SU - Survey/ })).toBeInTheDocument();
     expect(screen.getByRole('option', { name: /SP - Site Preparation/ })).toBeInTheDocument();
-    expect(screen.queryByRole('option', { name: /PL/ })).not.toBeInTheDocument();
+    expect(screen.getByRole('option', { name: /PL - Planting/ })).toBeInTheDocument();
+    expect(screen.queryByRole('option', { name: /DS/ })).not.toBeInTheDocument();
     expect(screen.queryByRole('option', { name: /DN/ })).not.toBeInTheDocument();
   });
 
