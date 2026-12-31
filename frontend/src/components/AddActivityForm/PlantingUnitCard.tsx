@@ -69,6 +69,15 @@ const PlantingUnitCard = ({
     uploadError: undefined,
   }));
 
+  const syncPlantedArea = (rawValue: string) => {
+    onPlantedAreaEdit?.();
+    const value = rawValue || undefined;
+    onChange((prev) => ({
+      ...prev,
+      plantedArea: { ...prev.plantedArea, value, isInvalid: false },
+    }));
+  };
+
   const plantedAreaInvalidText = () => {
     const value = unit.plantedArea.value;
     if (!value) return 'Enter the planted area';
@@ -183,15 +192,11 @@ const PlantingUnitCard = ({
                 invalid={unit.plantedArea.isInvalid}
                 invalidText={plantedAreaInvalidText()}
                 onKeyDown={(e) => enforceDecimalInputOnKeyDown(e, AREA_MAX_INTEGER_DIGITS, AREA_MAX_DECIMALS)}
-                onPaste={(e) => enforceDecimalInputOnPaste(e.currentTarget, e, AREA_MAX_INTEGER_DIGITS, AREA_MAX_DECIMALS)}
-                onChange={(e) => {
-                  onPlantedAreaEdit?.();
-                  const value = e.target.value || undefined;
-                  onChange((prev) => ({
-                    ...prev,
-                    plantedArea: { ...prev.plantedArea, value, isInvalid: false },
-                  }));
+                onPaste={(e) => {
+                  enforceDecimalInputOnPaste(e.currentTarget, e, AREA_MAX_INTEGER_DIGITS, AREA_MAX_DECIMALS);
+                  syncPlantedArea(e.currentTarget.value);
                 }}
+                onChange={(e) => syncPlantedArea(e.target.value)}
                 onBlur={(e) => {
                   const value = e.target.value || undefined;
                   onChange((prev) => ({

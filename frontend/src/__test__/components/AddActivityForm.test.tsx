@@ -473,6 +473,33 @@ describe('AddActivityForm', () => {
 
       expect(await screen.findByRole('textbox', { name: /Planted area/ })).toBeInTheDocument();
     });
+
+    it('syncs pasted planted area values immediately before blur', async () => {
+      const setForm = vi.fn();
+      render(
+        <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+          <AddActivityForm
+            openingId={123}
+            step={ACTIVITY_STEPS.activitySpecifications}
+            definition={{ status: 'PLANNED', baseCode: 'PL', objectiveCodes: ['O1'] }}
+            form={structuredClone(DefaultActivityForm)}
+            setForm={setForm}
+            onFileAdded={vi.fn()}
+            isUploading={false}
+            onEditDefinition={vi.fn()}
+            onEditStep={vi.fn()}
+          />
+        </QueryClientProvider>,
+      );
+
+      const plantedArea = screen.getByRole('textbox', { name: /Planted area/ });
+      fireEvent.paste(plantedArea, { clipboardData: { getData: () => '12.34' } });
+
+      expect(plantedArea).toHaveValue('12.3');
+      expect(setForm).toHaveBeenCalled();
+      const updater = setForm.mock.calls.at(-1)![0] as (prev: ActivityFormType) => ActivityFormType;
+      expect(updater(structuredClone(DefaultActivityForm)).plantingUnits![0]!.plantedArea.value).toBe('12.3');
+    });
   });
 
   describe('Review step', () => {
