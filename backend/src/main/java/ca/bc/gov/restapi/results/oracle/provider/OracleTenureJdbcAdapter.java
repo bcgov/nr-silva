@@ -128,6 +128,9 @@ public class OracleTenureJdbcAdapter implements TenureProvider {
       FROM target_block tb
       JOIN THE.FOREST_FILE_CLIENT ffc ON ffc.FOREST_FILE_ID = tb.FOREST_FILE_ID
       WHERE ffc.FOREST_FILE_CLIENT_TYPE_CODE = 'A'
+      UNION ALL
+      SELECT NULL AS CLIENT_NUMBER, 99 AS PRIORITY
+      FROM target_block
       """;
 
   private static final String SQL_GET_TENURE_SUMMARY =
@@ -257,12 +260,12 @@ public class OracleTenureJdbcAdapter implements TenureProvider {
    * the highest-priority tier present ({@code R > O > A}).
    */
   @Override
-  public Set<String> findAuthorizedClientNumbers(
+  public Optional<Set<String>> findAuthorizedClientNumbers(
       String forestFileId, String cuttingPermitId, String cutBlockId) {
     String normalizedFileId = StringUtils.trimToNull(forestFileId);
     String normalizedCutBlockId = StringUtils.trimToNull(cutBlockId);
     if (normalizedFileId == null || normalizedCutBlockId == null) {
-      return Set.of();
+      return Optional.empty();
     }
 
     String normalizedPermitId = StringUtils.trimToNull(cuttingPermitId);
@@ -279,9 +282,12 @@ public class OracleTenureJdbcAdapter implements TenureProvider {
                       new PrioritizedClient(
                           StringUtils.trimToNull(rs.getString(COL_CLIENT_NUMBER)),
                           rs.getInt(COL_PRIORITY)));
-          return selectWinningClients(rows);
+          if (rows.isEmpty()) {
+            return Optional.empty();
+          }
+          return Optional.of(selectWinningClients(rows));
         },
-        Set.of(),
+        Optional.empty(),
         "fetching authorized client numbers");
   }
 

@@ -49,11 +49,11 @@ public class OpeningClientResolver {
     }
 
     CutBlockOpenAdminEntity cboa = primaryTenure.get();
-    Set<String> providerClients =
+    Optional<Set<String>> providerClients =
         tenureProvider.findAuthorizedClientNumbers(
             cboa.getForestFileId(), cboa.getCuttingPermitId(), cboa.getCutBlockId());
-    if (!providerClients.isEmpty()) {
-      return providerClients;
+    if (providerClients.isPresent()) {
+      return providerClients.get();
     }
 
     return localClientNumbersOf(openingId);

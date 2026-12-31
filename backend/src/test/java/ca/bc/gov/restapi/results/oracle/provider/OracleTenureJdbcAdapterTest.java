@@ -465,10 +465,10 @@ class OracleTenureJdbcAdapterTest {
                   mapper.mapRow(mockPrioritizedClientResultSet("   ", 1), 4));
             });
 
-    Set<String> result =
+    Optional<Set<String>> result =
         adapter.findAuthorizedClientNumbers(FOREST_FILE_ID, CUTTING_PERMIT_ID, CUT_BLOCK_ID);
 
-    assertThat(result).containsExactly("00010005", "00010006");
+    assertThat(result).contains(Set.of("00010005", "00010006"));
   }
 
   @Test
@@ -486,7 +486,34 @@ class OracleTenureJdbcAdapterTest {
             });
 
     assertThat(adapter.findAuthorizedClientNumbers(FOREST_FILE_ID, null, CUT_BLOCK_ID))
-        .containsExactly("00010004");
+        .contains(Set.of("00010004"));
+  }
+
+  @Test
+  @DisplayName("findAuthorizedClientNumbers returns present empty set when block has no clients")
+  @SuppressWarnings("unchecked")
+  void findAuthorizedClientNumbers_blockExistsWithoutClients_returnsPresentEmptySet() {
+    when(externalOracleJdbcTemplate.query(
+            anyString(), any(SqlParameterSource.class), any(RowMapper.class)))
+        .thenAnswer(
+            invocation -> {
+              RowMapper<Object> mapper = invocation.getArgument(2);
+              return List.of(mapper.mapRow(mockPrioritizedClientResultSet(null, 99), 0));
+            });
+
+    assertThat(adapter.findAuthorizedClientNumbers(FOREST_FILE_ID, null, CUT_BLOCK_ID))
+        .contains(Set.of());
+  }
+
+  @Test
+  @DisplayName("findAuthorizedClientNumbers returns empty Optional when cut block is absent")
+  @SuppressWarnings("unchecked")
+  void findAuthorizedClientNumbers_blockMissing_returnsOptionalEmpty() {
+    when(externalOracleJdbcTemplate.query(
+            anyString(), any(SqlParameterSource.class), any(RowMapper.class)))
+        .thenReturn(List.of());
+
+    assertThat(adapter.findAuthorizedClientNumbers(FOREST_FILE_ID, null, CUT_BLOCK_ID)).isEmpty();
   }
 
   @ParameterizedTest

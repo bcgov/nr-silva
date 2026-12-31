@@ -69,7 +69,7 @@ public class DelegatingTenureProvider
    * <p>Forwards the authorized client lookup to the active {@link TenureProvider} delegate.
    */
   @Override
-  public Set<String> findAuthorizedClientNumbers(
+  public Optional<Set<String>> findAuthorizedClientNumbers(
       String forestFileId, String cuttingPermitId, String cutBlockId) {
     return getDelegate().findAuthorizedClientNumbers(forestFileId, cuttingPermitId, cutBlockId);
   }

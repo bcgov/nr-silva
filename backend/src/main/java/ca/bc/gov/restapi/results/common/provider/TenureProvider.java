@@ -49,9 +49,10 @@ public interface TenureProvider {
    * @param forestFileId tenure file ID
    * @param cuttingPermitId cutting permit (may be null)
    * @param cutBlockId cut block ID
-   * @return client numbers at the winning priority tier, or empty when none exist
+   * @return client numbers at the winning priority tier, empty set when the cut block exists with
+   *     no authorized clients, or {@link Optional#empty()} when the cut block is not found
    */
-  Set<String> findAuthorizedClientNumbers(
+  Optional<Set<String>> findAuthorizedClientNumbers(
       String forestFileId, String cuttingPermitId, String cutBlockId);
 }
 

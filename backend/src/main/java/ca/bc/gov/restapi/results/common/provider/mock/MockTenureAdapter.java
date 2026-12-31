@@ -380,12 +380,16 @@ public class MockTenureAdapter implements TenureProvider {
   }
 
   @Override
-  public Set<String> findAuthorizedClientNumbers(
+  public Optional<Set<String>> findAuthorizedClientNumbers(
       String forestFileId, String cuttingPermitId, String cutBlockId) {
     return getTenureSummary(forestFileId, cuttingPermitId, cutBlockId)
-        .map(ExternalTenureSummary::licenseeClientNumber)
-        .filter(client -> client != null && !client.isBlank())
-        .map(client -> (Set<String>) new TreeSet<>(Set.of(client.trim())))
-        .orElseGet(Set::of);
+        .map(
+            summary -> {
+              String client = summary.licenseeClientNumber();
+              if (client == null || client.isBlank()) {
+                return Set.of();
+              }
+              return new TreeSet<>(Set.of(client.trim()));
+            });
   }
 }

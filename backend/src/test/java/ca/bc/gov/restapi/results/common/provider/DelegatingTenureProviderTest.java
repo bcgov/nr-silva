@@ -142,7 +142,7 @@ class DelegatingTenureProviderTest
     TenureProvider oracleAdapter = createOracleAdapter();
     TenureProvider mockAdapter = createMockAdapter();
     when(mockAdapter.findAuthorizedClientNumbers(FOREST_FILE_ID, CUTTING_PERMIT_ID, CUT_BLOCK_ID))
-        .thenReturn(Set.of(CLIENT_NUMBER));
+        .thenReturn(Optional.of(Set.of(CLIENT_NUMBER)));
 
     MockEnvironment environment = new MockEnvironment().withProperty(PROPERTY_KEY, "mock");
     DelegatingTenureProvider provider =
@@ -154,7 +154,7 @@ class DelegatingTenureProviderTest
 
     assertThat(
             provider.findAuthorizedClientNumbers(FOREST_FILE_ID, CUTTING_PERMIT_ID, CUT_BLOCK_ID))
-        .containsExactly(CLIENT_NUMBER);
+        .contains(Set.of(CLIENT_NUMBER));
     verify(mockAdapter)
         .findAuthorizedClientNumbers(FOREST_FILE_ID, CUTTING_PERMIT_ID, CUT_BLOCK_ID);
     verifyNoInteractions(oracleAdapter);
