@@ -31,8 +31,8 @@ public interface PlantingRsltPostgresRepository
               ELSE 'false'
             END AS cbst,
             CASE
-              WHEN pr.request_skey IS NOT NULL
-              THEN CAST(sr.sowing_year AS text) || ou.org_unit_code || LPAD(CAST(sr.request_sequence AS text), 4, '0')
+              WHEN pr.request_skey IS NOT NULL AND sr.request_skey IS NOT NULL
+              THEN CAST(sr.sowing_year AS text) || ou.org_unit_code || LPAD(CAST(sr.request_sequence AS text), 4, '0') || COALESCE(pr.item_id, 'A')
               ELSE NULL
             END AS request_id,
             COALESCE(pr.seedlot_number, pr.veg_lot_id) AS lot,
