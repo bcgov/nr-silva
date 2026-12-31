@@ -145,7 +145,7 @@ describe('tanstackConfig', () => {
       await vi.waitFor(() => {
         expect(deleteCookie).toHaveBeenCalledWith(ACCESS_TOKEN_KEY);
         // Without this, the reload logs the user back in and the next 401 redirects again in a loop.
-        expect(clearStoredUser).toHaveBeenCalled();
+        expect(clearStoredUser).toHaveBeenCalledWith('expired-token');
         expect(mockQuery.fetch).not.toHaveBeenCalled();
         expect(isAuthRefreshInProgress()).toBe(false);
       });

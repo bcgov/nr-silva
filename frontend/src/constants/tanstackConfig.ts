@@ -22,12 +22,12 @@ const retriedTargets = new WeakSet<object>();
  * Sends the user to the landing page when the API keeps rejecting their token. The stored session is
  * cleared first; otherwise the reload logs the user back in and the next 401 redirects again, forever.
  */
-const triggerAuthRedirect = () => {
+const triggerAuthRedirect = (rejectedToken?: string) => {
   deleteCookie(ACCESS_TOKEN_KEY);
 
   if (!isRedirecting) {
     isRedirecting = true;
-    void clearStoredUser().finally(() => {
+    void clearStoredUser(rejectedToken).finally(() => {
       window.location.href = "/";
     });
   }
@@ -68,7 +68,7 @@ async function refreshAccessToken(): Promise<string | null> {
     throw new Error("No fresh token returned from Keycloak session");
   } catch (err) {
     console.error("Token refresh failed:", err);
-    triggerAuthRedirect();
+    triggerAuthRedirect(rejectedToken);
 
     return null;
   }
@@ -99,7 +99,7 @@ function refreshTokenAndRetry(
   if (target && retriedTargets.has(target)) {
     failedQueue.length = 0;
     setAuthRefreshInProgress(false);
-    triggerAuthRedirect();
+    triggerAuthRedirect(getCookie(ACCESS_TOKEN_KEY) ?? undefined);
     return;
   }
 

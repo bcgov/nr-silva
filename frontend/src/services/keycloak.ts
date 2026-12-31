@@ -39,11 +39,9 @@ export const getUserManager = (): UserManager => {
   return userManager;
 };
 
-/** Removes the stored session so a reload does not log the user straight back in. */
-export const clearStoredUser = async (): Promise<void> => {
-  await getUserManager()
-    .removeUser()
-    .catch(() => undefined);
+/** Removes the stored session unless another tab has already saved a newer valid one. */
+export const clearStoredUser = async (rejectedAccessToken?: string): Promise<void> => {
+  await withCrossTabRenewalLock(() => clearIfUnchanged(getUserManager(), rejectedAccessToken));
 };
 
 /**

@@ -27,6 +27,7 @@ const CONFIGURED_ENV = {
 vi.mock('@/env', () => ({ env: mockEnv }));
 
 import {
+  clearStoredUser,
   ensureFreshUser,
   forceRenew,
   getUserManager,
@@ -77,6 +78,30 @@ describe('keycloak service', () => {
     getUserManager();
 
     expect(mockInstance.settings).toMatchObject({ authority: '', client_id: '' });
+  });
+
+  it('clearStoredUser preserves a newer valid session written by another tab', async () => {
+    mockInstance.getUser.mockResolvedValue({
+      access_token: 'newer-token',
+      expired: false,
+      expires_in: 300,
+    } as User);
+
+    await clearStoredUser('old-rejected-token');
+
+    expect(mockInstance.removeUser).not.toHaveBeenCalled();
+  });
+
+  it('clearStoredUser removes the session when the stored token matches the rejected token', async () => {
+    mockInstance.getUser.mockResolvedValue({
+      access_token: 'old-rejected-token',
+      expired: false,
+      expires_in: 300,
+    } as User);
+
+    await clearStoredUser('old-rejected-token');
+
+    expect(mockInstance.removeUser).toHaveBeenCalledTimes(1);
   });
 
   it('creates a singleton UserManager configured with localStorage userStore and sessionStorage stateStore', () => {
