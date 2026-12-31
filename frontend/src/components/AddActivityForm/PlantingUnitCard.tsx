@@ -217,7 +217,7 @@ const PlantingUnitCard = ({
                 aria-label={`Remove ${title.toLowerCase()}`}
                 onClick={onRemove}
               >
-                Remove unit
+                Remove planting unit
               </Button>
             </Column>
           ) : null}
