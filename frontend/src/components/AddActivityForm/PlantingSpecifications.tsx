@@ -1,7 +1,8 @@
-import React from "react";
-import { Button, Column } from "@carbon/react";
+import React, { useState } from "react";
+import { Button, Column, Grid, Modal, Stack } from "@carbon/react";
 import { Add } from "@carbon/icons-react";
 import { useMutation } from "@tanstack/react-query";
+import ModalHead from "@/components/Modals/ModalHead";
 import API from "@/services/API";
 import { ApiError, CreatePlantingStockDto } from "@/services/OpenApi";
 import {
@@ -26,6 +27,9 @@ import PlantingUnitCard from "./PlantingUnitCard";
 
 type UnitUpload = { unitKey: string; file: File };
 type LotLookup = { unitKey: string; stockKey: string; method: PlantingStockMethod; input: string };
+type PendingRemoval =
+  | { type: 'unit'; unitKey: string }
+  | { type: 'stock'; unitKey: string; stockKey: string; unitIndex: number };
 
 const isUnauthorized = (error: unknown) => error instanceof ApiError && error.status === 401;
 
@@ -59,6 +63,7 @@ const PlantingSpecifications = ({
 }: PlantingSpecificationsProps) => {
   const units = form.plantingUnits ?? [];
   const plants = plantsTrees(definition);
+  const [pendingRemoval, setPendingRemoval] = useState<PendingRemoval>();
 
   const updateUnit = (unitKey: string, update: (unit: PlantingUnitFormType) => PlantingUnitFormType) =>
     setForm((prev) => updatePlantingUnit(prev, unitKey, update));
@@ -155,6 +160,16 @@ const PlantingSpecifications = ({
     stocks: unit.stocks.filter((stock) => stock.key !== stockKey),
   }));
 
+  const confirmRemoval = () => {
+    if (!pendingRemoval) return;
+    if (pendingRemoval.type === 'unit') {
+      removeUnit(pendingRemoval.unitKey);
+    } else {
+      removeStock(pendingRemoval.unitKey, pendingRemoval.stockKey);
+    }
+    setPendingRemoval(undefined);
+  };
+
   return (
     <>
       {units.map((unit, unitIndex) => (
@@ -168,10 +183,10 @@ const PlantingSpecifications = ({
             onChange={(update) => updateUnit(unit.key, update)}
             onStockChange={(stockKey, update) => updateStock(unit.key, stockKey, update)}
             onAddStock={() => addStock(unit.key)}
-            onRemoveStock={(stockKey) => removeStock(unit.key, stockKey)}
+            onRemoveStock={(stockKey) => setPendingRemoval({ type: 'stock', unitKey: unit.key, stockKey, unitIndex })}
             onLookUp={(stock) => handleLookUp(unit.key, stock)}
             onFileAdded={(file) => uploadMutation.mutate({ unitKey: unit.key, file })}
-            onRemove={() => removeUnit(unit.key)}
+            onRemove={() => setPendingRemoval({ type: 'unit', unitKey: unit.key })}
           />
         </Column>
       ))}
@@ -180,6 +195,54 @@ const PlantingSpecifications = ({
           Add planting unit
         </Button>
       </Column>
+
+      <Modal
+        passiveModal
+        danger
+        open={!!pendingRemoval}
+        size="sm"
+        preventCloseOnClickOutside
+        className="default-modal planting-remove-modal"
+        modalHeading={(
+          <ModalHead
+            title={
+              pendingRemoval?.type === 'stock'
+                ? 'Are you sure you want to remove this stock?'
+                : 'Are you sure you want to remove this planting unit?'
+            }
+            helperTop={pendingRemoval?.type === 'stock' ? `Planting unit ${pendingRemoval.unitIndex + 1}` : undefined}
+          />
+        )}
+        onRequestClose={() => setPendingRemoval(undefined)}
+      >
+        <Grid>
+          <Column sm={4} md={8} lg={16}>
+            <p className="planting-remove-modal-content">
+              {pendingRemoval?.type === 'stock'
+                ? "If you continue, this stock and the information you've filled in for it will be removed."
+                : "If you continue, this planting unit and all the information you've filled in for it will be removed."}
+            </p>
+          </Column>
+          <Column sm={4} md={8} lg={16}>
+            <Stack orientation="horizontal" gap={2} className="default-equal-split-stack">
+              <Button
+                className="modal-button"
+                kind="secondary"
+                onClick={() => setPendingRemoval(undefined)}
+              >
+                Cancel
+              </Button>
+              <Button
+                className="modal-button"
+                kind="danger"
+                onClick={confirmRemoval}
+              >
+                {pendingRemoval?.type === 'stock' ? 'Remove stock' : 'Remove planting unit'}
+              </Button>
+            </Stack>
+          </Column>
+        </Grid>
+      </Modal>
     </>
   );
 };

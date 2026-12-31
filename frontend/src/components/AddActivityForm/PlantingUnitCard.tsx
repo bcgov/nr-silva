@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { Button, Column, Grid, Layer, TextInput } from "@carbon/react";
-import { Add, ChevronDown, ChevronUp, CropGrowth, TrashCan } from "@carbon/icons-react";
+import { Add, ChevronDown, ChevronUp, MapBoundaryVegetation, TrashCan } from "@carbon/icons-react";
 import RequiredLabel from "@/components/RequiredLabel";
 import SpatialFileUploader from "@/components/common/SpatialFileUploader";
 import StatusTextInput from "@/components/common/StatusTextInput";
@@ -80,15 +80,15 @@ const PlantingUnitCard = ({
       <div className="planting-unit-header">
         <div className="planting-unit-heading">
           <h3 className="planting-unit-title">
-            <CropGrowth />
+            <MapBoundaryVegetation />
             {title}
           </h3>
           <p className="planting-unit-subtitle">{`Total planted: ${getTotalPlanted(unit)}`}</p>
         </div>
         <div className="planting-unit-actions">
-          {canRemove ? (
+          {canRemove && !isExpanded ? (
             <Button
-              kind="danger--ghost"
+              kind="danger--tertiary"
               size="sm"
               hasIconOnly
               renderIcon={TrashCan}
@@ -140,6 +140,7 @@ const PlantingUnitCard = ({
               <SpatialFileUploader
                 id={plantingFieldId(unitIndex, 'file')}
                 label="Upload activity map"
+                infoMessage="Add an activity map to capture more details and compare it with the opening map."
                 file={unit.file}
                 onFileChange={setFile}
                 onFileAdded={onFileAdded}
@@ -190,6 +191,20 @@ const PlantingUnitCard = ({
               />
             </Layer>
           </Column>
+
+          {canRemove ? (
+            <Column sm={4} md={8} lg={16}>
+              <Button
+                kind="danger--tertiary"
+                size="sm"
+                renderIcon={TrashCan}
+                aria-label={`Remove ${title.toLowerCase()}`}
+                onClick={onRemove}
+              >
+                Remove unit
+              </Button>
+            </Column>
+          ) : null}
         </Grid>
       ) : null}
     </div>

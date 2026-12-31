@@ -307,7 +307,8 @@ const CreateActivity = () => {
             <Column sm={4} md={8} lg={16}>
               <InlineNotification
                 lowContrast
-                kind="warning"
+                kind="error"
+                title="Creation failure"
                 subtitle={warnText}
                 onCloseButtonClick={() => setWarnText(undefined)}
               />
@@ -412,6 +413,24 @@ const CreateActivity = () => {
           Switching activity status or base will clear all information entered in the steps.
           Are you sure you want to continue?
         </p>
+      </Modal>
+      <Modal
+        open={createMutation.isPending}
+        passiveModal
+        preventCloseOnClickOutside
+        size="xs"
+        modalHeading="Adding activity"
+        aria-label="Adding activity"
+        className="add-activity-loading-modal"
+        onRequestClose={() => undefined}
+      >
+        <div className="add-activity-loading-content">
+          <Loading withOverlay={false} />
+          <h3 className="default-heading-20px">Adding activity</h3>
+          <p className="add-activity-loading-subtitle">
+            This can take a few seconds. Please don&apos;t close or refresh this page.
+          </p>
+        </div>
       </Modal>
     </Grid>
   );

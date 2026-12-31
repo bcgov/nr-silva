@@ -3,6 +3,7 @@ package ca.bc.gov.restapi.results.common.provider;
 import ca.bc.gov.restapi.results.common.dto.ExternalCutBlockDetails;
 import ca.bc.gov.restapi.results.common.dto.ExternalTenureSummary;
 import java.util.Optional;
+import java.util.Set;
 
 /**
  * Functional port for retrieving and validating external tenure and cut block data.
@@ -39,5 +40,18 @@ public interface TenureProvider {
       String forestFileId,
       String cuttingPermitId,
       String cutBlockId);
+
+  /**
+   * Returns all client numbers authorized for the cut block under the legacy RESULTS {@code R > O >
+   * A} priority hierarchy (responsibility holders on the cut block; if none, obligation holders; if
+   * none, licensees on the forest file).
+   *
+   * @param forestFileId tenure file ID
+   * @param cuttingPermitId cutting permit (may be null)
+   * @param cutBlockId cut block ID
+   * @return client numbers at the winning priority tier, or empty when none exist
+   */
+  Set<String> findAuthorizedClientNumbers(
+      String forestFileId, String cuttingPermitId, String cutBlockId);
 }
 

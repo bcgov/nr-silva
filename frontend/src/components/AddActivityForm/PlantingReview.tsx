@@ -1,6 +1,6 @@
 import React from "react";
 import { Column, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@carbon/react";
-import { CropGrowth } from "@carbon/icons-react";
+import { MapBoundaryVegetation } from "@carbon/icons-react";
 import DisplayField from "@/components/DisplayField";
 import { PLACE_HOLDER } from "@/constants";
 import { CreatePlantingStockDto } from "@/services/OpenApi";
@@ -13,7 +13,7 @@ const STOCK_HEADERS = [
   'Request ID',
   'Seedlot',
   'Species',
-  'Number planted (kg/ha)',
+  'Number planted',
   'Beyond transfer limit',
 ];
 
@@ -52,7 +52,7 @@ const PlantingReview = ({ units, plants }: PlantingReviewProps) => (
             ) : null}
             <Column sm={4} md={8} lg={16} className="planting-review-unit">
               <h4 className="activity-review-subtitle">
-                <CropGrowth />
+                <MapBoundaryVegetation />
                 {`Planting unit ${unitIndex + 1}`}
               </h4>
               {stocks.length ? (
@@ -73,9 +73,16 @@ const PlantingReview = ({ units, plants }: PlantingReviewProps) => (
                   </TableBody>
                 </Table>
               ) : null}
-              <DisplayField label="File" value={unit.file.value?.name} />
-              <DisplayField label="Activity map area (ha)" value={unit.file.validatedObj?.geometryArea} />
-              <DisplayField label="Planted area (ha)" value={unit.plantedArea.value} />
+              <hr className="default-hr" />
+              <div className="planting-review-map">
+                <h4 className="activity-review-subtitle">
+                  <MapBoundaryVegetation />
+                  Activity map
+                </h4>
+                <DisplayField label="File" value={unit.file.value?.name} />
+                <DisplayField label="Activity map area (ha)" value={unit.file.validatedObj?.geometryArea} />
+                <DisplayField label="Planted area (ha)" value={unit.plantedArea.value} />
+              </div>
             </Column>
           </React.Fragment>
         );

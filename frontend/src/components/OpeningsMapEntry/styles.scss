@@ -6,3 +6,20 @@
   background-color: var(--#{vars.$bcgov-prefix}-button-primary) !important;
   fill: var(--#{vars.$bcgov-prefix}-button-primary) !important;
 }
+
+.leaflet-tooltip.planting-unit-map-label {
+  background-color: var(--#{vars.$bcgov-prefix}-layer-01);
+  border: 1px solid var(--#{vars.$bcgov-prefix}-border-strong-01);
+  border-radius: 0.25rem;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12);
+  color: var(--#{vars.$bcgov-prefix}-text-primary);
+  @include type.type-style('label-01');
+  font-weight: 700;
+  padding: 0.125rem 0.375rem;
+  pointer-events: none;
+  white-space: nowrap;
+
+  &::before {
+    display: none;
+  }
+}

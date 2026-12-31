@@ -31,8 +31,18 @@ export type OpeningActivitySpeciesDetailsDto = {
   bidPricePerTree: number | null,
 };
 
+export type OpeningActivityPlantingUnitDto = {
+  plantingUnitId: number,
+  unitSeqNo: number,
+  plantedArea: number | null,
+  featureArea: number | null,
+  totalPlanting: number | null,
+  stocks: OpeningActivitySpeciesDetailsDto[],
+};
+
 export type OpeningActivitySpeciesDto = {
   species: OpeningActivitySpeciesDetailsDto[],
+  plantingUnits?: OpeningActivityPlantingUnitDto[] | null,
 };
 
 export type OpeningActivitySurveyDto = {

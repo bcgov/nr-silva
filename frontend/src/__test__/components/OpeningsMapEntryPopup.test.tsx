@@ -163,6 +163,28 @@ describe('OpeningsMapEntryPopup', () => {
     expect(screen.getByText(/Jan 01, 2024/)).toBeInTheDocument();
   });
 
+  it('renders planting unit number and planted area for planting activity polygons', () => {
+    render(
+      <OpeningsMapEntryPopup
+        openingId={2}
+        data={{
+          mapKindType: 'WHSE_FOREST_VEGETATION.RSLT_ACTIVITY_TREATMENT_SVW',
+          silvBaseCode: 'PL',
+          activityId: 4187963,
+          unitSeqNo: 1,
+          area: 3.6,
+          plantedArea: 3.5,
+          endDate: null,
+        }}
+      />
+    );
+    expect(screen.getByText(/Planting \(PL\)/)).toBeInTheDocument();
+    expect(screen.getByText(/Planting unit:/)).toBeInTheDocument();
+    expect(screen.getByText('1')).toBeInTheDocument();
+    expect(screen.getByText(/Planted area \(ha\):/)).toBeInTheDocument();
+    expect(screen.getByText('3.5')).toBeInTheDocument();
+  });
+
   it('renders default header and generic content for unknown mapKindType', () => {
     render(
       <OpeningsMapEntryPopup

@@ -18,6 +18,23 @@
       @include type.type-style('heading-02');
     }
 
+    .planting-unit-detail-list {
+      display: flex;
+      flex-direction: column;
+      gap: 2rem;
+
+      .planting-unit-detail-section {
+        display: flex;
+        flex-direction: column;
+        gap: 1rem;
+
+        .planting-unit-detail-title {
+          @include type.type-style('heading-compact-01');
+          color: var(--#{vars.$bcgov-prefix}-text-primary);
+        }
+      }
+    }
+
     .species-table-container {
       display: flex;
       flex-direction: column;

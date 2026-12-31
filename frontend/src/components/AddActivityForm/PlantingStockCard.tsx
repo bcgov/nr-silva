@@ -66,8 +66,17 @@ const PlantingStockCard = ({
   const lotLabel = isSeedlot ? 'Seedlot' : 'Request ID';
   const retrievedFrom = isSeedlot ? 'Retrieved based on the seedlot' : 'Retrieved based on the request ID';
 
-  const lotInvalidText = () => {
-    if (lookup?.status === 'error') return lookup.error;
+  const lotInvalidText = (): React.ReactNode => {
+    if (lookup?.status === 'error') {
+      return (
+        <span className="planting-stock-lookup-error">
+          {`${lookup.error} `}
+          <button type="button" className="planting-stock-retry-link" onClick={onLookUp}>
+            Retry verification
+          </button>
+        </span>
+      );
+    }
     if (duplicateOf >= 0) return `This lot is already used by stock ${duplicateOf + 1} of this planting unit`;
     if (!lotInput.value?.trim()) return `Enter the ${isSeedlot ? 'seedlot' : 'request ID'}`;
     return `Search the ${isSeedlot ? 'seedlot' : 'request ID'} to retrieve its species`;
@@ -94,23 +103,28 @@ const PlantingStockCard = ({
     lookup: undefined,
   }));
 
-  /** Whole-number inputs stay uncontrolled so the paste guard can rewrite the value; state syncs on blur. */
-  const renderNumberInput = (field: NumberField, label: React.ReactNode, invalidText: string) => (
-    <TextInput
-      id={fieldId(field)}
-      labelText={label}
-      defaultValue={stock[field].value ?? ''}
-      inputMode="numeric"
-      invalid={stock[field].isInvalid}
-      invalidText={invalidText}
-      onKeyDown={(e) => enforceDecimalInputOnKeyDown(e, NUMBER_PLANTED_MAX_DIGITS, 0)}
-      onPaste={(e) => enforceDecimalInputOnPaste(e.currentTarget, e, NUMBER_PLANTED_MAX_DIGITS, 0)}
-      onBlur={(e) => {
-        const value = e.target.value || undefined;
-        onChange((prev) => ({ ...prev, [field]: { ...prev[field], value, isInvalid: false } }));
-      }}
-    />
-  );
+  /** Whole-number inputs stay uncontrolled so the paste guard can rewrite the value; state also syncs on change so totals update live. */
+  const renderNumberInput = (field: NumberField, label: React.ReactNode, invalidText: string) => {
+    const syncValue = (rawValue: string) => {
+      const value = rawValue || undefined;
+      onChange((prev) => ({ ...prev, [field]: { ...prev[field], value, isInvalid: false } }));
+    };
+
+    return (
+      <TextInput
+        id={fieldId(field)}
+        labelText={label}
+        defaultValue={stock[field].value ?? ''}
+        inputMode="numeric"
+        invalid={stock[field].isInvalid}
+        invalidText={invalidText}
+        onKeyDown={(e) => enforceDecimalInputOnKeyDown(e, NUMBER_PLANTED_MAX_DIGITS, 0)}
+        onPaste={(e) => enforceDecimalInputOnPaste(e.currentTarget, e, NUMBER_PLANTED_MAX_DIGITS, 0)}
+        onChange={(e) => syncValue(e.target.value)}
+        onBlur={(e) => syncValue(e.target.value)}
+      />
+    );
+  };
 
   const speciesInput = (
     <StatusTextInput
@@ -130,7 +144,7 @@ const PlantingStockCard = ({
           <h4 className="planting-stock-title">{`Stock ${stockIndex + 1}`}</h4>
           {canRemove ? (
             <Button
-              kind="danger--ghost"
+              kind="danger--tertiary"
               size="sm"
               hasIconOnly
               renderIcon={TrashCan}
@@ -143,22 +157,21 @@ const PlantingStockCard = ({
 
         <Column sm={4} md={8} lg={16}>
           <RequiredLabel id={fieldId('method-label')}>Species identification method</RequiredLabel>
-          <Grid className="planting-stock-method-grid" role="radiogroup" aria-labelledby={fieldId('method-label')}>
+          <div className="planting-stock-method-grid" role="radiogroup" aria-labelledby={fieldId('method-label')}>
             {METHOD_TILES.map((tile) => (
-              <Column key={tile.value} sm={4} md={4} lg={8}>
-                <SelectableTile
-                  id={fieldId(`method-${tile.value.toLowerCase()}`)}
-                  name={fieldId('method')}
-                  value={tile.value}
-                  checked={method === tile.value}
-                  title={tile.title}
-                  description={tile.description}
-                  icon={tile.icon}
-                  onChange={handleMethodChange}
-                />
-              </Column>
+              <SelectableTile
+                key={tile.value}
+                id={fieldId(`method-${tile.value.toLowerCase()}`)}
+                name={fieldId('method')}
+                value={tile.value}
+                checked={method === tile.value}
+                title={tile.title}
+                description={tile.description}
+                icon={tile.icon}
+                onChange={handleMethodChange}
+              />
             ))}
-          </Grid>
+          </div>
           {stock.method.isInvalid ? (
             <p className="planting-stock-error">Select a species identification method</p>
           ) : null}
@@ -173,7 +186,7 @@ const PlantingStockCard = ({
                   labelText={<RequiredLabel htmlFor={fieldId(lotField)}>{lotLabel}</RequiredLabel>}
                   value={lotInput.value ?? ''}
                   status={lot ? 'valid' : undefined}
-                  invalid={lotInput.isInvalid || lookup?.status === 'error'}
+                  invalid={lotInput.isInvalid || lookup?.status === 'error' || duplicateOf >= 0}
                   invalidText={lotInvalidText()}
                   onChange={(e) => handleLotChange(e.target.value)}
                   onBlur={onLookUp}
@@ -182,7 +195,7 @@ const PlantingStockCard = ({
                   }}
                 />
                 <Button
-                  kind="tertiary"
+                  kind={isLoading ? 'primary' : 'tertiary'}
                   size="md"
                   hasIconOnly
                   renderIcon={Search}
@@ -211,7 +224,7 @@ const PlantingStockCard = ({
             <Column sm={4} md={4} lg={8}>
               {renderNumberInput(
                 'numberPlanted',
-                <RequiredLabel htmlFor={fieldId('numberPlanted')}>Number planted (kg/ha)</RequiredLabel>,
+                <RequiredLabel htmlFor={fieldId('numberPlanted')}>Number planted</RequiredLabel>,
                 numberPlantedInvalidText(),
               )}
             </Column>

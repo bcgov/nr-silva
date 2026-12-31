@@ -1,18 +1,27 @@
 package ca.bc.gov.restapi.results.postgres.service.opening.details;
 
 import ca.bc.gov.restapi.results.common.dto.CodeDescriptionDto;
+import ca.bc.gov.restapi.results.common.dto.activity.OpeningActivityBaseDto;
+import ca.bc.gov.restapi.results.common.dto.activity.OpeningActivityPlantingUnitDto;
+import ca.bc.gov.restapi.results.common.dto.activity.OpeningActivitySpeciesDetailsDto;
+import ca.bc.gov.restapi.results.common.dto.activity.OpeningActivitySpeciesDto;
 import ca.bc.gov.restapi.results.common.dto.opening.OpeningDetailsActivitiesActivitiesDto;
 import ca.bc.gov.restapi.results.common.repository.ActivityTreatmentUnitRepository;
 import ca.bc.gov.restapi.results.common.repository.SilvicultureCommentRepository;
 import ca.bc.gov.restapi.results.common.service.ForestClientService;
 import ca.bc.gov.restapi.results.common.service.opening.details.impl.AbstractOpeningDetailsActivitiesService;
+import ca.bc.gov.restapi.results.postgres.entity.activity.PlantingUnitEntity;
 import ca.bc.gov.restapi.results.postgres.repository.ActivityAdditionalCodeProjection;
 import ca.bc.gov.restapi.results.postgres.repository.ActivityTuFundSrcePostgresRepository;
 import ca.bc.gov.restapi.results.postgres.repository.ActivityTuObjectivePostgresRepository;
+import ca.bc.gov.restapi.results.postgres.repository.PlantingRsltPostgresRepository;
+import ca.bc.gov.restapi.results.postgres.repository.PlantingUnitPostgresRepository;
+import ca.bc.gov.restapi.results.postgres.repository.PlantingUnitStockProjection;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import lombok.extern.slf4j.Slf4j;
@@ -43,6 +52,8 @@ public class OpeningDetailsActivitiesPostgresService extends
 
   private final ActivityTuObjectivePostgresRepository objectiveRepository;
   private final ActivityTuFundSrcePostgresRepository fundSrceRepository;
+  private final PlantingUnitPostgresRepository plantingUnitRepository;
+  private final PlantingRsltPostgresRepository plantingRsltRepository;
 
   private static Map<String, String> overrides(Map<String, String> replacements) {
     Map<String, String> fields = new HashMap<>(ACTIVITIES_SORT_FIELDS);
@@ -58,10 +69,77 @@ public class OpeningDetailsActivitiesPostgresService extends
   public OpeningDetailsActivitiesPostgresService(ActivityTreatmentUnitRepository activityRepository,
       ForestClientService forestClientService, SilvicultureCommentRepository commentRepository,
       ActivityTuObjectivePostgresRepository objectiveRepository,
-      ActivityTuFundSrcePostgresRepository fundSrceRepository) {
+      ActivityTuFundSrcePostgresRepository fundSrceRepository,
+      PlantingUnitPostgresRepository plantingUnitRepository,
+      PlantingRsltPostgresRepository plantingRsltRepository) {
     super(activityRepository, forestClientService, commentRepository);
     this.objectiveRepository = objectiveRepository;
     this.fundSrceRepository = fundSrceRepository;
+    this.plantingUnitRepository = plantingUnitRepository;
+    this.plantingRsltRepository = plantingRsltRepository;
+  }
+
+  /**
+   * Loads Silva planting units for Planting (PL) activities so the read screen can group stock rows
+   * by planting unit. Legacy RESULTS activities without planting units keep {@code plantingUnits}
+   * unset and fall back to the flat {@code species} list.
+   */
+  @Override
+  protected OpeningActivityBaseDto enrichActivityDetail(
+      Long openingId, Long atuId, String kind, OpeningActivityBaseDto detail) {
+    if (!"PL".equals(kind) || !(detail instanceof OpeningActivitySpeciesDto speciesDto)) {
+      return detail;
+    }
+    var resultsInd = plantingUnitRepository.findActivityResultsInd(atuId);
+    if (resultsInd.isEmpty()) {
+      return detail;
+    }
+    List<PlantingUnitEntity> units =
+        plantingUnitRepository.findByActivityTreatmentUnitIdAndResultsIndOrderByUnitSeqNoAsc(
+            atuId, resultsInd.get());
+    if (units.isEmpty()) {
+      return detail;
+    }
+    Map<Long, List<OpeningActivitySpeciesDetailsDto>> stocksByUnit =
+        plantingRsltRepository.findPlantingUnitStocks(atuId, resultsInd.get()).stream()
+            .collect(
+                Collectors.groupingBy(
+                    PlantingUnitStockProjection::getPlantingUnitId,
+                    Collectors.mapping(this::toSpeciesDetailDto, Collectors.toList())));
+    speciesDto.setPlantingUnits(
+        units.stream()
+            .map(unit -> toPlantingUnitDto(unit, stocksByUnit.getOrDefault(unit.getId(), List.of())))
+            .toList());
+    return speciesDto;
+  }
+
+  private OpeningActivitySpeciesDetailsDto toSpeciesDetailDto(
+      PlantingUnitStockProjection projection) {
+    return new OpeningActivitySpeciesDetailsDto(
+        new CodeDescriptionDto(projection.getSpeciesCode(), projection.getSpeciesName()),
+        projection.getPlantedNumber(),
+        projection.getNumberBeyondTransferLimit(),
+        projection.isCbst(),
+        projection.getRequestId(),
+        projection.getLot(),
+        projection.getBidPricePerTree());
+  }
+
+  private OpeningActivityPlantingUnitDto toPlantingUnitDto(
+      PlantingUnitEntity unit, List<OpeningActivitySpeciesDetailsDto> stocks) {
+    long totalPlanting =
+        stocks.stream()
+            .map(OpeningActivitySpeciesDetailsDto::plantedNumber)
+            .filter(Objects::nonNull)
+            .mapToLong(Long::longValue)
+            .sum();
+    return new OpeningActivityPlantingUnitDto(
+        unit.getId(),
+        unit.getUnitSeqNo(),
+        unit.getPlantedArea(),
+        unit.getFeatureArea(),
+        totalPlanting,
+        stocks);
   }
 
   /**

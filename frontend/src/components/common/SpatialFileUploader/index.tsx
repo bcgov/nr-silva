@@ -32,6 +32,7 @@ type SpatialFileUploaderProps = {
   isUploading: boolean;
   uploadError?: string;
   onUploadErrorDismiss?: () => void;
+  infoMessage?: string;
   invalidFileMessage: string;
   geojson?: GeoJSON.FeatureCollection | null;
   openingGeojson?: GeoJSON.FeatureCollection | null;
@@ -49,6 +50,7 @@ const SpatialFileUploader = ({
   isUploading,
   uploadError,
   onUploadErrorDismiss,
+  infoMessage,
   invalidFileMessage,
   geojson,
   openingGeojson,
@@ -108,6 +110,15 @@ const SpatialFileUploader = ({
         )}
         <p id={helpId} className="spatial-file-uploader__help">Supported file types are .GeoJSON and .GML</p>
       </div>
+
+      {infoMessage && !file?.value ? (
+        <InlineNotification
+          kind="info"
+          lowContrast
+          hideCloseButton
+          subtitle={infoMessage}
+        />
+      ) : null}
 
       {file?.value ? (
         <SpatialFilePreview

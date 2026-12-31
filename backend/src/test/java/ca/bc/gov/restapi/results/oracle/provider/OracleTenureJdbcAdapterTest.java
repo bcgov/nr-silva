@@ -16,7 +16,9 @@ import ca.bc.gov.restapi.results.common.exception.ExternalServiceException;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Types;
+import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -56,6 +58,8 @@ class OracleTenureJdbcAdapterTest {
   private static final String SERVICE_FTA = "FTA";
   private static final String COL_CB_SKEY = "CB_SKEY";
   private static final String COL_IS_LICENSEE = "IS_LICENSEE";
+  private static final String COL_CLIENT_NUMBER = "CLIENT_NUMBER";
+  private static final String COL_PRIORITY = "PRIORITY";
   private static final String COL_TIMBER_MARK = "TIMBER_MARK";
   private static final String COL_BLOCK_STATUS_ST = "BLOCK_STATUS_ST";
   private static final String COL_FOREST_FILE_ID = "FOREST_FILE_ID";
@@ -111,6 +115,10 @@ class OracleTenureJdbcAdapterTest {
     assertThat(sqlCaptor.getValue())
         .contains("FROM THE.CUT_BLOCK cb")
         .contains("FROM THE.CUT_BLOCK_CLIENT cbc")
+        .contains("CUT_BLOCK_CLIENT_TYPE_CODE = 'R'")
+        .contains("CUT_BLOCK_CLIENT_TYPE_CODE = 'O'")
+        .contains("FROM THE.FOREST_FILE_CLIENT ffc")
+        .contains("FOREST_FILE_CLIENT_TYPE_CODE = 'A'")
         .contains("EXISTS (");
 
     MapSqlParameterSource params = (MapSqlParameterSource) paramCaptor.getValue();
@@ -438,6 +446,65 @@ class OracleTenureJdbcAdapterTest {
     assertThatThrownBy(
             () -> adapter.getTenureSummary(FOREST_FILE_ID, CUTTING_PERMIT_ID, CUT_BLOCK_ID))
         .isInstanceOf(IncorrectResultSizeDataAccessException.class);
+  }
+
+  @Test
+  @DisplayName("findAuthorizedClientNumbers returns only the highest-priority tier (R > O > A)")
+  @SuppressWarnings("unchecked")
+  void findAuthorizedClientNumbers_returnsWinningPriorityTier() {
+    when(externalOracleJdbcTemplate.query(
+            anyString(), any(SqlParameterSource.class), any(RowMapper.class)))
+        .thenAnswer(
+            invocation -> {
+              RowMapper<Object> mapper = invocation.getArgument(2);
+              return List.of(
+                  mapper.mapRow(mockPrioritizedClientResultSet("00010003", 3), 0),
+                  mapper.mapRow(mockPrioritizedClientResultSet("00010004", 2), 1),
+                  mapper.mapRow(mockPrioritizedClientResultSet("00010006", 1), 2),
+                  mapper.mapRow(mockPrioritizedClientResultSet(" 00010005 ", 1), 3),
+                  mapper.mapRow(mockPrioritizedClientResultSet("   ", 1), 4));
+            });
+
+    Set<String> result =
+        adapter.findAuthorizedClientNumbers(FOREST_FILE_ID, CUTTING_PERMIT_ID, CUT_BLOCK_ID);
+
+    assertThat(result).containsExactly("00010005", "00010006");
+  }
+
+  @Test
+  @DisplayName("findAuthorizedClientNumbers returns obligation holders when no R holder exists")
+  @SuppressWarnings("unchecked")
+  void findAuthorizedClientNumbers_obligationBeatsLicensee() {
+    when(externalOracleJdbcTemplate.query(
+            anyString(), any(SqlParameterSource.class), any(RowMapper.class)))
+        .thenAnswer(
+            invocation -> {
+              RowMapper<Object> mapper = invocation.getArgument(2);
+              return List.of(
+                  mapper.mapRow(mockPrioritizedClientResultSet("00010003", 3), 0),
+                  mapper.mapRow(mockPrioritizedClientResultSet("00010004", 2), 1));
+            });
+
+    assertThat(adapter.findAuthorizedClientNumbers(FOREST_FILE_ID, null, CUT_BLOCK_ID))
+        .containsExactly("00010004");
+  }
+
+  @ParameterizedTest
+  @MethodSource("blankIdentifierPairs")
+  @DisplayName("findAuthorizedClientNumbers short-circuits without querying when identifiers blank")
+  void findAuthorizedClientNumbers_whenBlank_returnsEmptyWithoutQuery(
+      String forestFileId, String cutBlockId) {
+    assertThat(adapter.findAuthorizedClientNumbers(forestFileId, CUTTING_PERMIT_ID, cutBlockId))
+        .isEmpty();
+    verifyNoInteractions(externalOracleJdbcTemplate);
+  }
+
+  private ResultSet mockPrioritizedClientResultSet(String clientNumber, int priority)
+      throws SQLException {
+    ResultSet rs = mock(ResultSet.class);
+    when(rs.getString(COL_CLIENT_NUMBER)).thenReturn(clientNumber);
+    when(rs.getInt(COL_PRIORITY)).thenReturn(priority);
+    return rs;
   }
 
   private static Stream<Arguments> blankIdentifierPairs() {

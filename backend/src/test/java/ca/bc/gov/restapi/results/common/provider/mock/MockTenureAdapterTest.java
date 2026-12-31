@@ -260,6 +260,17 @@ class MockTenureAdapterTest {
   }
 
   @Test
+  @DisplayName("findAuthorizedClientNumbers returns fixture licensee client and empty when missing")
+  void findAuthorizedClientNumbers_returnsExpectedClients() {
+    assertThat(adapter.findAuthorizedClientNumbers("TFL001", "CP1", "CB001"))
+        .containsExactly("00010003");
+    assertThat(adapter.findAuthorizedClientNumbers("TFL01", "104", "04"))
+        .containsExactly("00146886");
+    assertThat(adapter.findAuthorizedClientNumbers("TFL999", null, "CB999")).isEmpty();
+    assertThat(adapter.findAuthorizedClientNumbers("UNKNOWN", null, "X")).isEmpty();
+  }
+
+  @Test
   @DisplayName("getTenureSummary returns empty when cut block is explicitly not found")
   void getTenureSummary_explicitlyNotFound_returnsEmpty() {
     Optional<ExternalTenureSummary> summaryOpt =

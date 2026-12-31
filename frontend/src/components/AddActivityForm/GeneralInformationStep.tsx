@@ -195,6 +195,7 @@ const GeneralInformationStep = ({
         <TextInput
           id={form.projectNumber?.id ?? 'activity-project-number-input'}
           labelText="Project number"
+          placeholder="Enter project number"
           value={form.projectNumber?.value ?? ''}
           maxLength={PROJECT_NUMBER_MAX_LEN}
           onChange={(e) => setValue('projectNumber', e.target.value || undefined)}
@@ -238,6 +239,7 @@ const GeneralInformationStep = ({
         <TextInput
           id={form.licenseeActivityId?.id ?? 'activity-licensee-id-input'}
           labelText="Licensee activity ID"
+          placeholder="Enter licensee activity ID"
           value={form.licenseeActivityId?.value ?? ''}
           maxLength={LICENSEE_ACTIVITY_ID_MAX_LEN}
           onChange={(e) => setValue('licenseeActivityId', e.target.value || undefined)}

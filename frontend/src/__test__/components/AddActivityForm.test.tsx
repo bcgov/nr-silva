@@ -203,9 +203,9 @@ describe('AddActivityForm', () => {
 
       await userEvent.click(await screen.findByText('Request ID'));
       await userEvent.type(screen.getByRole('textbox', { name: /Request ID/ }), '2006DCR0001A{enter}');
-      expect(await screen.findByText('Request 2006DCR0001A not found in SPAR')).toBeInTheDocument();
+      expect(await screen.findByText(/Request 2006DCR0001A not found in SPAR/)).toBeInTheDocument();
 
-      await userEvent.click(screen.getByRole('button', { name: 'Search request id' }));
+      await userEvent.click(screen.getByRole('button', { name: 'Retry verification' }));
       expect(await screen.findByDisplayValue('63155')).toBeInTheDocument();
       expect(screen.getByDisplayValue('AC - Poplar')).toBeInTheDocument();
     });
@@ -215,12 +215,14 @@ describe('AddActivityForm', () => {
       const { container } = renderPlanting();
       const plantedArea = await screen.findByRole('textbox', { name: /Planted area/ });
       expect(plantedArea).toHaveValue('');
+      expect(screen.getByText('Add an activity map to capture more details and compare it with the opening map.')).toBeInTheDocument();
       expect(screen.queryByRole('textbox', { name: /Activity map area/ })).not.toBeInTheDocument();
 
       const file = new File(['{}'], 'unit.geojson', { type: 'application/geo+json' });
       fireEvent.change(container.querySelector('input[type="file"]') as HTMLInputElement, { target: { files: [file] } });
 
       await waitFor(() => expect(API.ActivityEndpointService.uploadUnitSpatial).toHaveBeenCalledWith(123, { file }));
+      expect(screen.queryByText('Add an activity map to capture more details and compare it with the opening map.')).not.toBeInTheDocument();
       expect(await screen.findByRole('textbox', { name: /Activity map area/ })).toHaveValue('45.8');
       const defaulted = screen.getByRole('textbox', { name: /Planted area/ });
       expect(defaulted).toHaveValue('45.8');
@@ -233,7 +235,7 @@ describe('AddActivityForm', () => {
       expect(screen.getByRole('textbox', { name: /Planted area/ })).toHaveValue('40');
     });
 
-    it('adds and removes planting units and stocks, renumbering them', async () => {
+    it('adds and removes planting units and stocks with confirmation, renumbering them', async () => {
       renderPlanting();
       expect(await screen.findByText('Planting unit 1')).toBeInTheDocument();
       expect(screen.queryByRole('button', { name: 'Remove planting unit 1' })).not.toBeInTheDocument();
@@ -241,11 +243,15 @@ describe('AddActivityForm', () => {
       await userEvent.click(screen.getByRole('button', { name: /Add planting unit/ }));
       expect(screen.getByText('Planting unit 2')).toBeInTheDocument();
       await userEvent.click(screen.getByRole('button', { name: 'Remove planting unit 1' }));
+      expect(await screen.findByText('Are you sure you want to remove this planting unit?')).toBeInTheDocument();
+      await userEvent.click(screen.getByRole('button', { name: 'Remove planting unit' }));
       expect(screen.queryByText('Planting unit 2')).not.toBeInTheDocument();
 
       await userEvent.click(screen.getByRole('button', { name: /Add planting stock/ }));
       expect(screen.getByText('Stock 2')).toBeInTheDocument();
       await userEvent.click(screen.getByRole('button', { name: 'Remove stock 1' }));
+      expect(await screen.findByText('Are you sure you want to remove this stock?')).toBeInTheDocument();
+      await userEvent.click(screen.getByRole('button', { name: 'Remove stock' }));
       expect(screen.queryByText('Stock 2')).not.toBeInTheDocument();
       expect(screen.getByText('Stock 1')).toBeInTheDocument();
     });
@@ -298,12 +304,12 @@ describe('AddActivityForm', () => {
       expect(screen.getByText('Must not exceed the opening gross area of 79.4 ha')).toBeInTheDocument();
     });
 
-    it('limits the numbers planted to whole numbers and adds them to the unit total', async () => {
+    it('limits the numbers planted to whole numbers and updates the unit total live', async () => {
       renderPlanting(plantingForm([foundSeedlot('63155')]));
       const planted = await screen.findByRole('textbox', { name: /Number planted/ });
+      expect(screen.queryByText(/kg\/ha/)).not.toBeInTheDocument();
       await userEvent.type(planted, '12.5');
       expect(planted).toHaveValue('125');
-      await userEvent.tab();
       expect(screen.getByText('Total planted: 125')).toBeInTheDocument();
     });
 
@@ -353,8 +359,38 @@ describe('AddActivityForm', () => {
 
       expect(await screen.findByText('Planting unit 1')).toBeInTheDocument();
       expect(screen.getByRole('table', { name: 'Planting unit 1 stocks' })).toBeInTheDocument();
+      expect(screen.getByRole('columnheader', { name: 'Number planted' })).toBeInTheDocument();
+      expect(screen.getByRole('heading', { name: 'Activity map' })).toBeInTheDocument();
       expect(screen.getByText('AC - Poplar')).toBeInTheDocument();
       expect(screen.getByText('40')).toBeInTheDocument();
+    });
+
+    it('immediately flags a duplicate lot within the same planting unit as invalid', async () => {
+      const initialForm = structuredClone(DefaultActivityForm);
+      const unit = initialForm.plantingUnits![0]!;
+      unit.stocks = [
+        {
+          ...unit.stocks[0]!,
+          key: 's1',
+          method: { value: CreatePlantingStockDto.method.SEEDLOT },
+          seedlotNumber: { value: '63155' },
+          lookup: { input: '63155', status: 'found', lot: lot('63155') },
+        },
+        {
+          ...unit.stocks[0]!,
+          key: 's2',
+          method: { value: CreatePlantingStockDto.method.SEEDLOT },
+          seedlotNumber: { value: '63155' },
+          lookup: { input: '63155', status: 'found', lot: lot('63155') },
+        },
+      ];
+
+      renderForm({ step: ACTIVITY_STEPS.activitySpecifications, baseCode: 'PL', initialForm });
+
+      expect(await screen.findByText('This lot is already used by stock 1 of this planting unit')).toBeInTheDocument();
+      const secondSeedlot = document.getElementById('planting-unit-0-stock-1-seedlotNumber');
+      expect(secondSeedlot).toHaveAttribute('data-invalid', 'true');
+      expect(screen.getAllByLabelText('Valid')).toHaveLength(1);
     });
   });
 

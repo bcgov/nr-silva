@@ -260,4 +260,22 @@ describe('CreateActivity', () => {
     expect(screen.getByTestId('uploading')).toHaveTextContent('true');
     expect(screen.getByRole('button', { name: 'Next' })).toBeDisabled();
   });
+
+  it('shows the loading modal while submitting and an error notification on failure', async () => {
+    let rejectCreate!: (reason?: unknown) => void;
+    vi.mocked(API.ActivityEndpointService.createActivity).mockImplementation(
+      () => new Promise((_, reject) => { rejectCreate = reject; }) as ReturnType<typeof API.ActivityEndpointService.createActivity>
+    );
+    renderScreen('?status=PLANNED&base=SU');
+    await userEvent.click(await screen.findByText('fill-valid'));
+    await userEvent.click(screen.getByRole('button', { name: 'Next' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Next' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Add activity' }));
+
+    expect(await screen.findByText("This can take a few seconds. Please don't close or refresh this page.")).toBeInTheDocument();
+
+    rejectCreate(new ApiError({} as never, { status: 500, statusText: 'Server Error', url: '/api', body: {} } as never, 'Server Error'));
+    expect(await screen.findByText('Creation failure')).toBeInTheDocument();
+    expect(screen.getByText('Server error. Please try again or contact support.')).toBeInTheDocument();
+  });
 });
