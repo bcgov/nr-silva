@@ -409,6 +409,26 @@ describe('AddActivityForm', () => {
       resolveLot(lot('63155'));
       expect(await screen.findByDisplayValue('AC - Poplar')).toBeInTheDocument();
     });
+
+    it('preserves planted area edits made while a unit map upload is pending', async () => {
+      let resolveUpload!: (value: { geometryArea: number; geoJson: Record<string, unknown>; openingGeoJson: Record<string, unknown> }) => void;
+      vi.mocked(API.ActivityEndpointService.uploadUnitSpatial).mockImplementation(
+        () => new Promise((resolve) => { resolveUpload = resolve; }) as ReturnType<typeof API.ActivityEndpointService.uploadUnitSpatial>,
+      );
+      renderPlanting();
+
+      const fileInput = document.getElementById('planting-unit-0-file') as HTMLInputElement;
+      const mapFile = new File(['{"type":"FeatureCollection","features":[]}'], 'unit.geojson', { type: 'application/geo+json' });
+      fireEvent.change(fileInput, { target: { files: [mapFile] } });
+
+      const plantedArea = screen.getByRole('textbox', { name: /Planted area/ });
+      await userEvent.type(plantedArea, '9.5');
+
+      resolveUpload({ geometryArea: 4.2, geoJson: {}, openingGeoJson: {} });
+
+      expect(await screen.findByDisplayValue('4.2')).toBeInTheDocument();
+      expect(screen.getByRole('textbox', { name: /Planted area/ })).toHaveValue('9.5');
+    });
   });
 
   describe('Review step', () => {

@@ -29,6 +29,7 @@ type PlantingUnitCardProps = {
   onRemoveStock: (stockKey: string) => void;
   onLookUp: (stock: PlantingStockFormType) => void;
   onFileAdded: (file: File) => void;
+  onPlantedAreaEdit?: () => void;
   onRemove: () => void;
 };
 
@@ -45,6 +46,7 @@ const PlantingUnitCard = ({
   onRemoveStock,
   onLookUp,
   onFileAdded,
+  onPlantedAreaEdit,
   onRemove,
 }: PlantingUnitCardProps) => {
   const [isExpanded, setIsExpanded] = useState(true);
@@ -182,6 +184,7 @@ const PlantingUnitCard = ({
                 onKeyDown={(e) => enforceDecimalInputOnKeyDown(e, AREA_MAX_INTEGER_DIGITS, AREA_MAX_DECIMALS)}
                 onPaste={(e) => enforceDecimalInputOnPaste(e.currentTarget, e, AREA_MAX_INTEGER_DIGITS, AREA_MAX_DECIMALS)}
                 onChange={(e) => {
+                  onPlantedAreaEdit?.();
                   const value = e.target.value || undefined;
                   onChange((prev) => ({
                     ...prev,

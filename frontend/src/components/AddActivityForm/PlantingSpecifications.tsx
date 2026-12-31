@@ -66,6 +66,8 @@ const PlantingSpecifications = ({
   const [pendingRemoval, setPendingRemoval] = useState<PendingRemoval>();
   // Tracks synchronous in-flight lookups so blur+click or Enter+blur cannot send two SPAR calls for the same input.
   const inFlightLookupsRef = useRef(new Map<string, string>());
+  // Tracks which pending map file had its planted area edited before validation finished.
+  const editedAreaForFileRef = useRef(new Map<string, File>());
 
   const lookupSlotKey = (unitKey: string, stockKey: string) => `${unitKey}:${stockKey}`;
   const lookupRequestKey = (method: PlantingStockMethod, input: string) => `${method}:${input}`;
@@ -92,22 +94,28 @@ const PlantingSpecifications = ({
     mutationFn: ({ file }: UnitUpload) => API.ActivityEndpointService.uploadUnitSpatial(openingId, { file }),
     onSuccess: (data, { unitKey, file }) => updateUnit(unitKey, (unit) => {
       if (unit.file.value !== file) return unit;
+      const editedDuringUpload = editedAreaForFileRef.current.get(unitKey) === file;
+      editedAreaForFileRef.current.delete(unitKey);
+      const shouldApplyDefaultArea = !!data.geometryArea && !editedDuringUpload;
       return {
         ...unit,
         uploadError: undefined,
         file: { ...unit.file, validatedObj: data, isInvalid: false },
-        // The map area is the default planted area; the user can still change it.
-        plantedArea: data.geometryArea
+        // The map area is the default planted area unless the user edited it while uploading.
+        plantedArea: shouldApplyDefaultArea
           ? {
             ...unit.plantedArea,
             value: String(data.geometryArea),
             isInvalid: exceedsGrossArea(String(data.geometryArea), openingGrossArea),
           }
           : unit.plantedArea,
-        plantedAreaRevision: unit.plantedAreaRevision + 1,
+        plantedAreaRevision: shouldApplyDefaultArea ? unit.plantedAreaRevision + 1 : unit.plantedAreaRevision,
       };
     }),
     onError: (error, { unitKey, file }) => {
+      if (editedAreaForFileRef.current.get(unitKey) === file) {
+        editedAreaForFileRef.current.delete(unitKey);
+      }
       if (isUnauthorized(error)) return;
       updateUnit(unitKey, (unit) => (unit.file.value === file
         ? {
@@ -208,7 +216,15 @@ const PlantingSpecifications = ({
             onAddStock={() => addStock(unit.key)}
             onRemoveStock={(stockKey) => setPendingRemoval({ type: 'stock', unitKey: unit.key, stockKey, unitIndex })}
             onLookUp={(stock) => handleLookUp(unit.key, stock)}
-            onFileAdded={(file) => uploadMutation.mutate({ unitKey: unit.key, file })}
+            onFileAdded={(file) => {
+              editedAreaForFileRef.current.delete(unit.key);
+              uploadMutation.mutate({ unitKey: unit.key, file });
+            }}
+            onPlantedAreaEdit={() => {
+              if (unit.file.value) {
+                editedAreaForFileRef.current.set(unit.key, unit.file.value);
+              }
+            }}
             onRemove={() => setPendingRemoval({ type: 'unit', unitKey: unit.key })}
           />
         </Column>
