@@ -56,6 +56,8 @@ import org.springframework.transaction.annotation.Transactional;
 class ActivityEndpointUploadIntegrationTest extends AbstractTestContainerIntegrationTest {
 
   private static final String UPLOAD_PATH = "/api/openings/{openingId}/activities/spatial/upload";
+  private static final String UNIT_UPLOAD_PATH =
+      "/api/openings/{openingId}/activities/units/spatial/upload";
   // Opening with a prime licence gross area of 79.4 ha and no stored geometry
   private static final long OPENING_ID = 1004185L;
   private static final String GEOJSON =
@@ -147,9 +149,10 @@ class ActivityEndpointUploadIntegrationTest extends AbstractTestContainerIntegra
   @ValueSource(
       strings = {
         "/api/openings/1004185/activities/spatial/upload",
+        "/api/openings/1004185/activities/units/spatial/upload",
         "/api/openings/create/upload"
       })
-  void rejectsEmptyFeatureCollectionsOnBothUploadPaths(String path) throws Exception {
+  void rejectsEmptyFeatureCollectionsOnAllUploadPaths(String path) throws Exception {
     mockMvc
         .perform(
             multipart(path)
@@ -246,6 +249,51 @@ class ActivityEndpointUploadIntegrationTest extends AbstractTestContainerIntegra
         .andExpect(status().isBadRequest());
   }
 
+  @Test
+  void processesAPlantingUnitMapWithinTheOpening() throws Exception {
+    insertOpeningGeometry();
+    MockMultipartFile file = file("unit.geojson", GEOJSON);
+
+    mockMvc
+        .perform(unitUpload(OPENING_ID, file).with(csrf().asHeader()))
+        .andExpect(status().isAccepted())
+        .andExpect(jsonPath("$.geometryArea").value(1.0))
+        .andExpect(jsonPath("$.geoJson.features[0].geometry.type").value("Polygon"))
+        .andExpect(jsonPath("$.openingGeoJson.features[0].geometry.type").value("Polygon"));
+    verify(virusScanService).scanOrThrow(aryEq(file.getBytes()), eq("unit.geojson"));
+  }
+
+  @Test
+  void rejectsAPlantingUnitMapOutsideTheOpening() throws Exception {
+    insertOpeningGeometry();
+    String outside = GEOJSON.replace("850000", "851000").replace("850100", "851100");
+
+    mockMvc
+        .perform(unitUpload(OPENING_ID, file("unit.geojson", outside)).with(csrf().asHeader()))
+        .andExpect(status().isBadRequest())
+        .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+        .andExpect(
+            jsonPath("$.detail")
+                .value(
+                    containsString("Planting unit geometry must be within the opening geometry")));
+  }
+
+  @Test
+  void rejectsAnEmptyPlantingUnitMapBeforeScanning() throws Exception {
+    mockMvc
+        .perform(unitUpload(OPENING_ID, file("unit.geojson", "")).with(csrf().asHeader()))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.detail").value("Uploaded file is null or empty"));
+    verifyNoInteractions(virusScanService);
+  }
+
+  @Test
+  void returnsNotFoundForAPlantingUnitMapOfAnUnknownOpening() throws Exception {
+    mockMvc
+        .perform(unitUpload(-1L, file("unit.geojson", GEOJSON)).with(csrf().asHeader()))
+        .andExpect(status().isNotFound());
+  }
+
   private void insertOpeningGeometry() {
     jdbcTemplate.update(
         "INSERT INTO silva.opening_geometry (opening_id, geometry, feature_area, "
@@ -286,5 +334,9 @@ class ActivityEndpointUploadIntegrationTest extends AbstractTestContainerIntegra
 
   private static MockHttpServletRequestBuilder upload(MockMultipartFile file) {
     return multipart(UPLOAD_PATH, OPENING_ID).file(file).accept(MediaType.APPLICATION_JSON);
+  }
+
+  private static MockHttpServletRequestBuilder unitUpload(long openingId, MockMultipartFile file) {
+    return multipart(UNIT_UPLOAD_PATH, openingId).file(file).accept(MediaType.APPLICATION_JSON);
   }
 }

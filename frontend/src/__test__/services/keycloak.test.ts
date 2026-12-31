@@ -18,14 +18,16 @@ vi.mock('oidc-client-ts', () => ({
   }),
 }));
 
-vi.mock('@/env', () => ({
-  env: {
-    VITE_KEYCLOAK_URL: 'https://dev.loginproxy.gov.bc.ca/auth/realms/standard',
-    VITE_KEYCLOAK_CLIENT_ID: 'nr-silva',
-  },
-}));
+const mockEnv = vi.hoisted((): Record<string, string | undefined> => ({}));
+const CONFIGURED_ENV = {
+  VITE_KEYCLOAK_URL: 'https://dev.loginproxy.gov.bc.ca/auth/realms/standard',
+  VITE_KEYCLOAK_CLIENT_ID: 'nr-silva',
+};
+
+vi.mock('@/env', () => ({ env: mockEnv }));
 
 import {
+  clearStoredUser,
   ensureFreshUser,
   forceRenew,
   getUserManager,
@@ -37,8 +39,69 @@ import {
 describe('keycloak service', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.unstubAllEnvs();
+    Object.assign(mockEnv, CONFIGURED_ENV);
     resetUserManager();
     mockInstance.removeUser.mockResolvedValue(undefined);
+  });
+
+  it('falls back to the public dev realm in dev mode when the Keycloak env vars are unset', () => {
+    vi.stubEnv('DEV', true);
+    mockEnv.VITE_KEYCLOAK_URL = undefined;
+    mockEnv.VITE_KEYCLOAK_CLIENT_ID = '';
+
+    getUserManager();
+
+    expect(mockInstance.settings).toMatchObject({
+      authority: 'https://dev.loginproxy.gov.bc.ca/auth/realms/standard',
+      client_id: 'silva-6737',
+    });
+  });
+
+  it('uses the configured Keycloak env vars', () => {
+    mockEnv.VITE_KEYCLOAK_URL = 'https://test.loginproxy.gov.bc.ca/auth/realms/standard';
+    mockEnv.VITE_KEYCLOAK_CLIENT_ID = 'nr-silva-test';
+
+    getUserManager();
+
+    expect(mockInstance.settings).toMatchObject({
+      authority: 'https://test.loginproxy.gov.bc.ca/auth/realms/standard',
+      client_id: 'nr-silva-test',
+    });
+  });
+
+  it('has no dev fallback outside dev mode', () => {
+    vi.stubEnv('DEV', false);
+    mockEnv.VITE_KEYCLOAK_URL = undefined;
+    mockEnv.VITE_KEYCLOAK_CLIENT_ID = undefined;
+
+    getUserManager();
+
+    expect(mockInstance.settings).toMatchObject({ authority: '', client_id: '' });
+  });
+
+  it('clearStoredUser preserves a newer valid session written by another tab', async () => {
+    mockInstance.getUser.mockResolvedValue({
+      access_token: 'newer-token',
+      expired: false,
+      expires_in: 300,
+    } as User);
+
+    await clearStoredUser('old-rejected-token');
+
+    expect(mockInstance.removeUser).not.toHaveBeenCalled();
+  });
+
+  it('clearStoredUser removes the session when the stored token matches the rejected token', async () => {
+    mockInstance.getUser.mockResolvedValue({
+      access_token: 'old-rejected-token',
+      expired: false,
+      expires_in: 300,
+    } as User);
+
+    await clearStoredUser('old-rejected-token');
+
+    expect(mockInstance.removeUser).toHaveBeenCalledTimes(1);
   });
 
   it('creates a singleton UserManager configured with localStorage userStore and sessionStorage stateStore', () => {

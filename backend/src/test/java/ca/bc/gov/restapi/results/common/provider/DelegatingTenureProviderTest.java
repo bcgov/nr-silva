@@ -11,6 +11,7 @@ import ca.bc.gov.restapi.results.common.dto.ExternalTenureSummary;
 import ca.bc.gov.restapi.results.common.provider.mock.MockTenureAdapter;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
@@ -132,6 +133,30 @@ class DelegatingTenureProviderTest
 
     assertThat(result).contains(apiSummary);
     verify(apiAdapter).getTenureSummary(FOREST_FILE_ID, CUTTING_PERMIT_ID, CUT_BLOCK_ID);
+    verifyNoInteractions(oracleAdapter);
+  }
+
+  @Test
+  @DisplayName("findAuthorizedClientNumbers delegates to configured adapter")
+  void findAuthorizedClientNumbers_delegatesToConfiguredAdapter() {
+    TenureProvider oracleAdapter = createOracleAdapter();
+    TenureProvider mockAdapter = createMockAdapter();
+    when(mockAdapter.findAuthorizedClientNumbers(FOREST_FILE_ID, CUTTING_PERMIT_ID, CUT_BLOCK_ID))
+        .thenReturn(Optional.of(Set.of(CLIENT_NUMBER)));
+
+    MockEnvironment environment = new MockEnvironment().withProperty(PROPERTY_KEY, "mock");
+    DelegatingTenureProvider provider =
+        createDelegatingProvider(
+            Map.of(
+                getOracleBeanName(), oracleAdapter,
+                getMockBeanName(), mockAdapter),
+            environment);
+
+    assertThat(
+            provider.findAuthorizedClientNumbers(FOREST_FILE_ID, CUTTING_PERMIT_ID, CUT_BLOCK_ID))
+        .contains(Set.of(CLIENT_NUMBER));
+    verify(mockAdapter)
+        .findAuthorizedClientNumbers(FOREST_FILE_ID, CUTTING_PERMIT_ID, CUT_BLOCK_ID);
     verifyNoInteractions(oracleAdapter);
   }
 

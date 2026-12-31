@@ -3,13 +3,14 @@ import { Button, Column, Stack, TextArea } from "@carbon/react";
 import { Edit, EventSchedule, Identification, ListChecked, Map as MapIcon, Money, Task } from "@carbon/icons-react";
 import { CardContainer, CardTitle } from "@/components/Card";
 import DisplayField from "@/components/DisplayField";
-import { useActivityOptions, useBasicSilvBaseCodes } from "@/hooks/useActivityCodes";
+import { useActivityOptions, useActivitySilvBaseCodes } from "@/hooks/useActivityCodes";
 import { PLACE_HOLDER } from "@/constants";
 import { formatLocalDate } from "@/utils/DateUtils";
 import { CodeDescriptionDto } from "@/services/OpenApi";
 import { ActivityDefinitionType, ActivityFormType } from "@/screens/CreateActivity/definitions";
 import { ACTIVITY_STEPS, COMMENT_MAX_LEN } from "@/screens/CreateActivity/constants";
-import { getActivityStatusLabel, getCodeLabel } from "@/screens/CreateActivity/utils";
+import { getActivityStatusLabel, getCodeLabel, isPlantingDefinition, plantsTrees } from "@/screens/CreateActivity/utils";
+import PlantingReview from "./PlantingReview";
 import StepHeader from "./StepHeader";
 
 type ReviewStepProps = {
@@ -69,10 +70,11 @@ const renderCodeLines = (items: CodeDescriptionDto[], codes: string[]) => (
 );
 
 const ReviewStep = ({ definition, form, setForm, onEditDefinition, onEditStep }: ReviewStepProps) => {
-  const baseCodesQuery = useBasicSilvBaseCodes();
+  const baseCodesQuery = useActivitySilvBaseCodes();
   const optionsQuery = useActivityOptions(definition.baseCode);
   const combinations = optionsQuery.data?.techniqueMethods ?? [];
   const isCompleted = definition.status === 'COMPLETED';
+  const isPlanting = isPlantingDefinition(definition);
 
   return (
     <>
@@ -137,14 +139,18 @@ const ReviewStep = ({ definition, form, setForm, onEditDefinition, onEditStep }:
 
       <ReviewSection
         title="Activity specifications"
-        subtitle="Uploaded activity map and the area returned by it"
+        subtitle={isPlanting ? 'Units, stocks and the uploaded activity maps' : 'Uploaded activity map and the area returned by it'}
         editText="Edit activity specifications"
         onEdit={() => onEditStep(ACTIVITY_STEPS.activitySpecifications)}
       >
-        <ReviewSubsection icon={<MapIcon />} title="Activity map">
-          <DisplayField label="File" value={form.file?.value?.name} />
-          <DisplayField label="Activity map area (ha)" value={form.file?.validatedObj?.geometryArea} />
-        </ReviewSubsection>
+        {isPlanting ? (
+          <PlantingReview units={form.plantingUnits ?? []} plants={plantsTrees(definition)} />
+        ) : (
+          <ReviewSubsection icon={<MapIcon />} title="Activity map">
+            <DisplayField label="File" value={form.file?.value?.name} />
+            <DisplayField label="Activity map area (ha)" value={form.file?.validatedObj?.geometryArea} />
+          </ReviewSubsection>
+        )}
       </ReviewSection>
 
       <Column sm={4} md={8} lg={16}>

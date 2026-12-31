@@ -4,6 +4,7 @@ import ca.bc.gov.restapi.results.common.dto.ExternalCutBlockDetails;
 import ca.bc.gov.restapi.results.common.dto.ExternalTenureSummary;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import org.springframework.context.annotation.Primary;
 import org.springframework.core.env.Environment;
 import org.springframework.stereotype.Component;
@@ -60,5 +61,16 @@ public class DelegatingTenureProvider
   public Optional<ExternalTenureSummary> getTenureSummary(
       String forestFileId, String cuttingPermitId, String cutBlockId) {
     return getDelegate().getTenureSummary(forestFileId, cuttingPermitId, cutBlockId);
+  }
+
+  /**
+   * {@inheritDoc}
+   *
+   * <p>Forwards the authorized client lookup to the active {@link TenureProvider} delegate.
+   */
+  @Override
+  public Optional<Set<String>> findAuthorizedClientNumbers(
+      String forestFileId, String cuttingPermitId, String cutBlockId) {
+    return getDelegate().findAuthorizedClientNumbers(forestFileId, cuttingPermitId, cutBlockId);
   }
 }

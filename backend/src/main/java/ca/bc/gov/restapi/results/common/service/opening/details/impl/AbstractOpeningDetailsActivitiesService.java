@@ -185,7 +185,8 @@ public abstract class AbstractOpeningDetailsActivitiesService
             baseProjection.getTotalPlanting(),
             getComments(atuId));
 
-    return switch (baseProjection.getKind()) {
+    OpeningActivityBaseDto detail =
+        switch (baseProjection.getKind()) {
       case "DS" -> {
         var dto = new OpeningActivitySpeciesDto(baseDto);
         dto.setSpecies(
@@ -281,6 +282,16 @@ public abstract class AbstractOpeningDetailsActivitiesService
         yield baseDto;
       }
     };
+    return enrichActivityDetail(openingId, atuId, baseProjection.getKind(), detail);
+  }
+
+  /**
+   * Hook to add activity detail data stored outside the shared legacy queries (for example,
+   * Silva-only planting units). The default returns the detail unchanged.
+   */
+  protected OpeningActivityBaseDto enrichActivityDetail(
+      Long openingId, Long atuId, String kind, OpeningActivityBaseDto detail) {
+    return detail;
   }
 
   protected String getStatusDescription(String statusCode) {

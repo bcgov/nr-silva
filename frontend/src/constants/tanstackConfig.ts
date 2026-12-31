@@ -8,7 +8,7 @@ import {
 } from "@tanstack/react-query";
 import { deleteCookie, getCookie, setCookie } from "@/utils/CookieUtils";
 import { THREE_HOURS } from "@/constants/TimeUnits";
-import { forceRenew } from "@/services/keycloak";
+import { clearStoredUser, forceRenew } from "@/services/keycloak";
 import { ACCESS_TOKEN_KEY } from ".";
 
 // === Refresh Token Management ===
@@ -18,12 +18,18 @@ let isRedirecting = false;
 const authRefreshListeners = new Set<() => void>();
 const retriedTargets = new WeakSet<object>();
 
-const triggerAuthRedirect = () => {
+/**
+ * Sends the user to the landing page when the API keeps rejecting their token. The stored session is
+ * cleared first; otherwise the reload logs the user back in and the next 401 redirects again, forever.
+ */
+const triggerAuthRedirect = (rejectedToken?: string) => {
   deleteCookie(ACCESS_TOKEN_KEY);
 
   if (!isRedirecting) {
     isRedirecting = true;
-    window.location.href = "/";
+    void clearStoredUser(rejectedToken).finally(() => {
+      window.location.href = "/";
+    });
   }
 };
 
@@ -62,7 +68,7 @@ async function refreshAccessToken(): Promise<string | null> {
     throw new Error("No fresh token returned from Keycloak session");
   } catch (err) {
     console.error("Token refresh failed:", err);
-    triggerAuthRedirect();
+    triggerAuthRedirect(rejectedToken);
 
     return null;
   }
@@ -93,7 +99,7 @@ function refreshTokenAndRetry(
   if (target && retriedTargets.has(target)) {
     failedQueue.length = 0;
     setAuthRefreshInProgress(false);
-    triggerAuthRedirect();
+    triggerAuthRedirect(getCookie(ACCESS_TOKEN_KEY) ?? undefined);
     return;
   }
 

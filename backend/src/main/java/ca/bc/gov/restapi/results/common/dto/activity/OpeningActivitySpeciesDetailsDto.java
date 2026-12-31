@@ -8,5 +8,5 @@ public record OpeningActivitySpeciesDetailsDto(
     Long numberBeyondTransferLimit,
     boolean cbst,
     String requestId,
-    Long lot,
+    String lot,
     Float bidPricePerTree) {}

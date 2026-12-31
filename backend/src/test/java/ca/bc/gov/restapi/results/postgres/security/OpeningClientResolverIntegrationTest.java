@@ -95,4 +95,19 @@ class OpeningClientResolverIntegrationTest extends AbstractTestContainerIntegrat
   void clientNumbersOf_openingWithoutClients_empty() {
     assertThat(resolver.clientNumbersOf(OPENING_WITHOUT_CLIENTS)).isEmpty();
   }
+
+  @Test
+  @DisplayName("Resolves clients through TenureProvider when local client tables have no rows")
+  void clientNumbersOf_providerOnlyTenure_resolvedFromProvider() {
+    // Re-point the opening's primary tenure to MockTenureAdapter fixture TFL001/CP1/CB001
+    // (client 00010003), which has no rows in silva.cut_block_client or silva.forest_file_client.
+    jdbcTemplate.update(
+        "UPDATE silva.cut_block_open_admin "
+            + "SET forest_file_id = 'TFL001', cutting_permit_id = 'CP1', cut_block_id = 'CB001', "
+            + "cb_skey = 1001 "
+            + "WHERE opening_id = ? AND opening_prime_licence_ind = 'Y'",
+        OPENING_ID);
+
+    assertThat(resolver.clientNumbersOf(OPENING_ID)).containsExactly("00010003");
+  }
 }

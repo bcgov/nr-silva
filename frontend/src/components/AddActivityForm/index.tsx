@@ -11,6 +11,7 @@ import './styles.scss';
 export { default as ActivityDefinitionCard } from "./ActivityDefinitionCard";
 
 type AddActivityFormProps = {
+  openingId: number;
   step: number;
   definition: ActivityDefinitionType;
   form: ActivityFormType;
@@ -28,6 +29,7 @@ type AddActivityFormProps = {
 
 /** Renders the current Add activity wizard step. */
 const AddActivityForm = ({
+  openingId,
   step,
   definition,
   form,
@@ -55,9 +57,13 @@ const AddActivityForm = ({
     ) : null}
     {step === ACTIVITY_STEPS.activitySpecifications ? (
       <ActivitySpecificationsStep
+        openingId={openingId}
         definition={definition}
         form={form}
         setForm={setForm}
+        openingGrossArea={openingGrossArea}
+        showRequiredError={showRequiredError}
+        onRequiredErrorDismiss={onRequiredErrorDismiss}
         uploadError={uploadError}
         onUploadErrorDismiss={onUploadErrorDismiss}
         onFileAdded={onFileAdded}

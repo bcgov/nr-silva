@@ -71,4 +71,8 @@ A debug component (`DeploymentModelIndicator`) displays the current deployment m
 
 To integrate this component into the app layout, import it from `src/components/DeploymentModelIndicator`.
 
+## Authentication (Keycloak)
+
+Login uses BC Gov SSO Keycloak, configured with `VITE_KEYCLOAK_URL` and `VITE_KEYCLOAK_CLIENT_ID`. When they are not set, `npm run dev` falls back to the public dev realm (`https://dev.loginproxy.gov.bc.ca/auth/realms/standard`, client `silva-6737`), so no `.env` entry is needed for local login. Other builds have no fallback and must set both.
+
 ---

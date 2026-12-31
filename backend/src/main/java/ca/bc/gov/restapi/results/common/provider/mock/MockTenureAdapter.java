@@ -7,6 +7,8 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
+import java.util.TreeSet;
 import java.util.concurrent.ConcurrentHashMap;
 import org.springframework.stereotype.Component;
 
@@ -375,5 +377,19 @@ public class MockTenureAdapter implements TenureProvider {
     }
 
     return Optional.empty();
+  }
+
+  @Override
+  public Optional<Set<String>> findAuthorizedClientNumbers(
+      String forestFileId, String cuttingPermitId, String cutBlockId) {
+    return getTenureSummary(forestFileId, cuttingPermitId, cutBlockId)
+        .map(
+            summary -> {
+              String client = summary.licenseeClientNumber();
+              if (client == null || client.isBlank()) {
+                return Set.of();
+              }
+              return new TreeSet<>(Set.of(client.trim()));
+            });
   }
 }

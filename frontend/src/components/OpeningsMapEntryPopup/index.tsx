@@ -101,9 +101,15 @@ const OpeningsMapEntryPopup: React.FC<OpeningsMapEntryPopupProps> = ({
           <>
             <span>Opening ID:&nbsp;<span className="popup-value">{openingId}</span></span>
             <span>Activity ID:&nbsp;<span className="popup-value">{data["activityId"]}</span></span>
+            {data["unitSeqNo"] != null ? (
+              <span>Planting unit:&nbsp;<span className="popup-value">{data["unitSeqNo"]}</span></span>
+            ) : null}
             <span>{data["silvBaseCode"] === "DN" ? "Disturbance area (ha)" : "Treatment area (ha)"}:&nbsp;
               <span className="popup-value">{data["area"]}</span>
             </span>
+            {data["plantedArea"] != null ? (
+              <span>Planted area (ha):&nbsp;<span className="popup-value">{data["plantedArea"]}</span></span>
+            ) : null}
             <span>End Date:&nbsp;<span className="popup-value">{formatLocalDate(data["endDate"])}</span></span>
           </>
         );

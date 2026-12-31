@@ -2,7 +2,7 @@ x-frontend: &frontend
   environment:
     VITE_ZONE: TEST
     VITE_KEYCLOAK_URL: https://dev.loginproxy.gov.bc.ca/auth/realms/standard
-    VITE_KEYCLOAK_CLIENT_ID: nr-silva
+    VITE_KEYCLOAK_CLIENT_ID: silva-6737
     VITE_BACKEND_URL: http://localhost:8080
   healthcheck:
     test: curl http://localhost:3000"
@@ -61,7 +61,7 @@ services:
       ORACLEDB_KEYSTORE: /app/jssecacerts
       ORACLEDB_SECRET: changeit
       KEYCLOAK_ISSUER_URI: https://dev.loginproxy.gov.bc.ca/auth/realms/standard
-      KEYCLOAK_CLIENT_ID: nr-silva
+      KEYCLOAK_CLIENT_ID: silva-6737
       POSTGRES_HOST: localhost
       DASHBOARD_JOB_IDIR_USERS: ${DASHBOARD_JOB_IDIR_USERS}
       <<: *db-vars

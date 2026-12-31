@@ -22,6 +22,7 @@ import ca.bc.gov.restapi.results.common.dto.activity.OpeningActivityBaseDto;
 import ca.bc.gov.restapi.results.common.dto.activity.OpeningActivityJuvenileDto;
 import ca.bc.gov.restapi.results.common.dto.activity.OpeningActivityPruningDto;
 import ca.bc.gov.restapi.results.common.dto.activity.OpeningActivitySitePrepDto;
+import ca.bc.gov.restapi.results.common.dto.activity.OpeningActivityPlantingUnitDto;
 import ca.bc.gov.restapi.results.common.dto.activity.OpeningActivitySpeciesDetailsDto;
 import ca.bc.gov.restapi.results.common.dto.activity.OpeningActivitySpeciesDto;
 import ca.bc.gov.restapi.results.common.dto.activity.OpeningActivitySurveyDto;
@@ -46,6 +47,7 @@ import ca.bc.gov.restapi.results.common.projection.activity.OpeningActivityJuven
 import ca.bc.gov.restapi.results.common.projection.activity.OpeningActivityPruningProjection;
 import ca.bc.gov.restapi.results.common.projection.activity.OpeningActivitySpeciesProjection;
 import ca.bc.gov.restapi.results.common.projection.activity.OpeningActivitySurveyProjection;
+import ca.bc.gov.restapi.results.postgres.repository.PlantingUnitStockProjection;
 import ca.bc.gov.restapi.results.common.projection.comment.CommentProjection;
 import ca.bc.gov.restapi.results.common.projection.opening.OpeningActivitiesActivitiesProjection;
 import ca.bc.gov.restapi.results.common.projection.opening.OpeningActivitiesDisturbanceProjection;
@@ -190,6 +192,7 @@ import org.springframework.http.converter.json.Jackson2ObjectMapperBuilder;
   OpeningActivityPruningProjection.class,
   OpeningActivitySpeciesProjection.class,
   OpeningActivitySurveyProjection.class,
+  PlantingUnitStockProjection.class,
   OpeningDetailsActivitiesActivitiesDto.class,
   OpeningDetailsActivitiesDisturbanceDto.class,
   OpeningDetailsBecDto.class,
@@ -211,6 +214,7 @@ import org.springframework.http.converter.json.Jackson2ObjectMapperBuilder;
   OpeningActivityJuvenileDto.class,
   OpeningActivityPruningDto.class,
   OpeningActivitySitePrepDto.class,
+  OpeningActivityPlantingUnitDto.class,
   OpeningActivitySpeciesDetailsDto.class,
   OpeningActivitySpeciesDto.class,
   OpeningActivitySurveyDto.class,

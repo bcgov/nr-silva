@@ -246,6 +246,40 @@ describe("MapLayer", () => {
       const result = getPropertyForFeature(feature);
       expect(result.mapKindType).toBe("WHSE_FOREST_VEGETATION.RSLT_OPENING_SVW");
     });
+
+    it("resolves postgres-mode planting unit activity features without the BCGW id prefix", () => {
+      const feature: Feature<Geometry, any> = {
+        type: "Feature",
+        id: "4187963-PU-1",
+        properties: {
+          OPENING_ID: 2,
+          ACTIVITY_TREATMENT_UNIT_ID: 4187963,
+          SILV_BASE_CODE: "PL",
+          ACTUAL_TREATMENT_AREA: 3.6,
+          PLANTING_UNIT_ID: 11,
+          UNIT_SEQ_NO: 1,
+          PLANTED_AREA: 3.5,
+        },
+        geometry: {
+          type: "Point",
+          coordinates: [-129.98, 57.84],
+        },
+      };
+
+      const result = getPropertyForFeature(feature);
+      expect(result).toEqual({
+        mapKindType: "WHSE_FOREST_VEGETATION.RSLT_ACTIVITY_TREATMENT_SVW",
+        polygonType: "Activity and Disturbance",
+        activityId: 4187963,
+        silvBaseCode: "PL",
+        disturbanceCode: undefined,
+        area: 3.6,
+        endDate: undefined,
+        plantingUnitId: 11,
+        unitSeqNo: 1,
+        plantedArea: 3.5,
+      });
+    });
   });
 
   describe("getPopupCenter", () => {

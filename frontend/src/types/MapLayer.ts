@@ -100,7 +100,7 @@ export const mapKinds: LayerConfiguration[] = [
       fillColor: '#FFBC99', // A vibrant orange
     },
     popup: (properties: GeoJsonProperties): Record<string, any> => {
-      return {
+      const base: Record<string, any> = {
         'mapKindType': 'WHSE_FOREST_VEGETATION.RSLT_ACTIVITY_TREATMENT_SVW',
         'polygonType': 'Activity and Disturbance',
         'activityId': properties?.ACTIVITY_TREATMENT_UNIT_ID,
@@ -108,7 +108,13 @@ export const mapKinds: LayerConfiguration[] = [
         'disturbanceCode': properties?.DISTURBANCE_CODE,
         'area': properties?.ACTUAL_TREATMENT_AREA,
         'endDate': properties?.ATU_COMPLETION_DATE
+      };
+      if (properties?.UNIT_SEQ_NO != null) {
+        base['plantingUnitId'] = properties?.PLANTING_UNIT_ID;
+        base['unitSeqNo'] = properties?.UNIT_SEQ_NO;
+        base['plantedArea'] = properties?.PLANTED_AREA;
       }
+      return base;
     }
   },
   {
@@ -348,9 +354,21 @@ export const kindWeightMap: Record<MapKindType, number> = {
 };
 
 export const getPropertyForFeature = (feature: Feature<Geometry, GeoJsonProperties>): Record<string, any> => {
-  const kindEntry = mapKinds.find(
+  let kindEntry = mapKinds.find(
     (kind) => !!kind.code && String(feature.id).startsWith(kind.code)
   );
+
+  // Postgres-mode activity features use short IDs (e.g. "4187963" or "4187963-PU-1")
+  // rather than the BCGW layer prefix.
+  if (
+    !kindEntry &&
+    feature.properties?.ACTIVITY_TREATMENT_UNIT_ID != null &&
+    feature.properties?.SILV_BASE_CODE
+  ) {
+    kindEntry = mapKinds.find(
+      (kind) => kind.code === 'WHSE_FOREST_VEGETATION.RSLT_ACTIVITY_TREATMENT_SVW'
+    );
+  }
 
   if (!kindEntry) return {};
 

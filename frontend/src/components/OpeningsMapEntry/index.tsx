@@ -84,6 +84,15 @@ const OpeningsMapEntry: React.FC<OpeningsMapEntryProps> = ({ polygons, hoveredFe
   }, [hoveredFeature, selectedFeature, map]);
 
   const onEachFeature = (feature: Feature<Geometry, unknown>, layer: L.Layer) => {
+    const unitSeqNo = (feature.properties as { UNIT_SEQ_NO?: number } | null)?.UNIT_SEQ_NO;
+    if (unitSeqNo != null && typeof layer.bindTooltip === "function") {
+      layer.bindTooltip(String(unitSeqNo), {
+        permanent: true,
+        direction: "center",
+        className: "planting-unit-map-label",
+      });
+    }
+
     layer.on({
       mouseover: () => {
         setHoveredFeature(feature);

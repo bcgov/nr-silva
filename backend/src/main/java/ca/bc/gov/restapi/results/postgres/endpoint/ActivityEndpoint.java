@@ -188,6 +188,50 @@ public class ActivityEndpoint {
     return activitySpatialUploadService.process(openingId, file.getOriginalFilename(), fileBytes);
   }
 
+  /**
+   * Processes the map of a planting unit without creating an activity or saving geometry. The
+   * opening data is returned next to the unit geometry so both can be compared.
+   */
+  @PostMapping(
+      value = "/api/openings/{openingId}/activities/units/spatial/upload",
+      consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+  @ResponseStatus(HttpStatus.ACCEPTED)
+  @Operation(
+      summary = "Upload a planting unit spatial file",
+      description =
+          "Validates and processes the map of one planting unit of a Planting activity, with the "
+              + "same rules as the activity spatial file: one Polygon or MultiPolygon feature "
+              + "from a GeoJSON or GML file, within the opening geometry (touching its boundary "
+              + "is allowed; the check is skipped when the opening has no geometry). Returns the "
+              + "geometry in EPSG:4326 and its area in hectares, with the geometry of the "
+              + "opening, without persisting data. Overlaps with the other planting units are "
+              + "checked when the activity is created.")
+  @ApiResponse(responseCode = "202", description = "Processed spatial geometry and opening data")
+  @ApiResponse(
+      responseCode = "400",
+      description = "Invalid spatial file, or geometry not within the opening geometry",
+      content = @Content(schema = @Schema(implementation = ProblemDetail.class)))
+  @ApiResponse(
+      responseCode = "404",
+      description = "Opening not found",
+      content = @Content(schema = @Schema(implementation = ProblemDetail.class)))
+  @ApiResponse(
+      responseCode = "422",
+      description = "Upload rejected by the virus scanner",
+      content = @Content(schema = @Schema(implementation = ProblemDetail.class)))
+  public ActivitySpatialUploadResponseDto uploadUnitSpatial(
+      @PathVariable("openingId") @Parameter(description = "Opening the activity is created under")
+          Long openingId,
+      @RequestPart("file")
+          @Parameter(
+              description = "Spatial file (GeoJSON or GML), up to 25MB",
+              schema = @Schema(type = "string", format = "binary"))
+          MultipartFile file) {
+    byte[] fileBytes = readAndScanFile(file);
+    return activitySpatialUploadService.processPlantingUnit(
+        openingId, file.getOriginalFilename(), fileBytes);
+  }
+
   /** Lists the codes that can be used with an activity base. */
   @GetMapping("/api/codes/silv-base/{baseCode}/activity-options")
   @Operation(

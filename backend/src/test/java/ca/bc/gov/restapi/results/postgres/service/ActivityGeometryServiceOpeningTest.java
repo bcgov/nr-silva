@@ -31,6 +31,7 @@ class ActivityGeometryServiceOpeningTest {
 
   private static final Long OPENING_ID = 1001L;
   private static final String OPENING_SQUARE = "POLYGON((0 0, 100 0, 100 100, 0 100, 0 0))";
+  private static final String ACTIVITY = ActivityGeometryService.ACTIVITY_SUBJECT;
 
   @Mock private SpatialFileService spatialFileService;
   @Mock private ActivityTreatmentGeometryPostgresRepository geometryRepository;
@@ -56,7 +57,7 @@ class ActivityGeometryServiceOpeningTest {
   }
 
   private void assertRejected(String activityWkt) {
-    assertThatThrownBy(() -> service.validateWithinOpening(OPENING_ID, wkt(activityWkt)))
+    assertThatThrownBy(() -> service.validateWithinOpening(OPENING_ID, wkt(activityWkt), ACTIVITY))
         .isInstanceOfSatisfying(
             ResponseStatusException.class,
             e ->
@@ -65,7 +66,7 @@ class ActivityGeometryServiceOpeningTest {
   }
 
   private void assertRejected(String activityWkt, String expectedSuffix) {
-    assertThatThrownBy(() -> service.validateWithinOpening(OPENING_ID, wkt(activityWkt)))
+    assertThatThrownBy(() -> service.validateWithinOpening(OPENING_ID, wkt(activityWkt), ACTIVITY))
         .isInstanceOfSatisfying(
             ResponseStatusException.class,
             e -> {
@@ -77,7 +78,7 @@ class ActivityGeometryServiceOpeningTest {
   }
 
   private void assertAccepted(String activityWkt) {
-    assertThatCode(() -> service.validateWithinOpening(OPENING_ID, wkt(activityWkt)))
+    assertThatCode(() -> service.validateWithinOpening(OPENING_ID, wkt(activityWkt), ACTIVITY))
         .doesNotThrowAnyException();
   }
 
@@ -115,6 +116,25 @@ class ActivityGeometryServiceOpeningTest {
   void partlyOutside_rejected() throws ParseException {
     givenOpening(OPENING_SQUARE);
     assertRejected("POLYGON((50 50, 150 50, 150 90, 50 90, 50 50))", " (up to 50.0 m outside)");
+  }
+
+  @Test
+  @DisplayName("Names the planting unit in the error when its map is outside the opening")
+  void plantingUnitOutside_rejectedWithUnitLabel() throws ParseException {
+    givenOpening(OPENING_SQUARE);
+    Geometry unit = wkt("POLYGON((50 50, 150 50, 150 90, 50 90, 50 50))");
+
+    assertThatThrownBy(
+            () ->
+                service.validateWithinOpening(
+                    OPENING_ID, unit, ActivityGeometryService.PLANTING_UNIT_SUBJECT))
+        .isInstanceOfSatisfying(
+            ResponseStatusException.class,
+            e ->
+                org.assertj.core.api.Assertions.assertThat(e.getReason())
+                    .isEqualTo(
+                        "Planting unit geometry must be within the opening geometry"
+                            + " (up to 50.0 m outside)"));
   }
 
   @Test

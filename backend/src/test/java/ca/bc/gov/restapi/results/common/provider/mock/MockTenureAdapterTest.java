@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import ca.bc.gov.restapi.results.common.dto.ExternalCutBlockDetails;
 import ca.bc.gov.restapi.results.common.dto.ExternalTenureSummary;
 import java.util.Optional;
+import java.util.Set;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -257,6 +258,17 @@ class MockTenureAdapterTest {
     assertThat(summary.timberMark()).isEqualTo("47/12K");
     assertThat(summary.licenseeClientNumber()).isEqualTo("00010003");
     assertThat(summary.cbSkey()).isEqualTo(1001L);
+  }
+
+  @Test
+  @DisplayName("findAuthorizedClientNumbers returns fixture licensee client and empty when missing")
+  void findAuthorizedClientNumbers_returnsExpectedClients() {
+    assertThat(adapter.findAuthorizedClientNumbers("TFL001", "CP1", "CB001"))
+        .contains(Set.of("00010003"));
+    assertThat(adapter.findAuthorizedClientNumbers("TFL01", "104", "04"))
+        .contains(Set.of("00146886"));
+    assertThat(adapter.findAuthorizedClientNumbers("TFL999", null, "CB999")).isEmpty();
+    assertThat(adapter.findAuthorizedClientNumbers("UNKNOWN", null, "X")).isEmpty();
   }
 
   @Test

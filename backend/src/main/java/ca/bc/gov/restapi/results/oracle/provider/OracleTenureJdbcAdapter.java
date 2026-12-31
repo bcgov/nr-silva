@@ -8,7 +8,10 @@ import ca.bc.gov.restapi.results.common.provider.TenureProvider;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Types;
+import java.util.List;
 import java.util.Optional;
+import java.util.Set;
+import java.util.TreeSet;
 import java.util.function.Supplier;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
@@ -47,6 +50,8 @@ public class OracleTenureJdbcAdapter implements TenureProvider {
   private static final String COL_TIMBER_MARK = "TIMBER_MARK";
   private static final String COL_BLOCK_STATUS_ST = "BLOCK_STATUS_ST";
   private static final String COL_IS_LICENSEE = "IS_LICENSEE";
+  private static final String COL_CLIENT_NUMBER = "CLIENT_NUMBER";
+  private static final String COL_PRIORITY = "PRIORITY";
   private static final String COL_LICENSEE_CLIENT_NUMBER = "LICENSEE_CLIENT_NUMBER";
 
   private static final String SQL_VERIFY_CUT_BLOCK =
@@ -59,7 +64,34 @@ public class OracleTenureJdbcAdapter implements TenureProvider {
           SELECT 1
           FROM THE.CUT_BLOCK_CLIENT cbc
           WHERE cbc.CB_SKEY = cb.CB_SKEY
+            AND cbc.CUT_BLOCK_CLIENT_TYPE_CODE = 'R'
             AND cbc.CLIENT_NUMBER = :clientNumber
+        ) OR (
+          NOT EXISTS (
+            SELECT 1
+            FROM THE.CUT_BLOCK_CLIENT cbc
+            WHERE cbc.CB_SKEY = cb.CB_SKEY
+              AND cbc.CUT_BLOCK_CLIENT_TYPE_CODE = 'R'
+          ) AND EXISTS (
+            SELECT 1
+            FROM THE.CUT_BLOCK_CLIENT cbc
+            WHERE cbc.CB_SKEY = cb.CB_SKEY
+              AND cbc.CUT_BLOCK_CLIENT_TYPE_CODE = 'O'
+              AND cbc.CLIENT_NUMBER = :clientNumber
+          )
+        ) OR (
+          NOT EXISTS (
+            SELECT 1
+            FROM THE.CUT_BLOCK_CLIENT cbc
+            WHERE cbc.CB_SKEY = cb.CB_SKEY
+              AND cbc.CUT_BLOCK_CLIENT_TYPE_CODE IN ('R', 'O')
+          ) AND EXISTS (
+            SELECT 1
+            FROM THE.FOREST_FILE_CLIENT ffc
+            WHERE ffc.FOREST_FILE_ID = cb.FOREST_FILE_ID
+              AND ffc.FOREST_FILE_CLIENT_TYPE_CODE = 'A'
+              AND ffc.CLIENT_NUMBER = :clientNumber
+          )
         ) THEN 1 ELSE 0 END AS IS_LICENSEE
       FROM THE.CUT_BLOCK cb
       WHERE cb.FOREST_FILE_ID = :forestFileId
@@ -68,6 +100,37 @@ public class OracleTenureJdbcAdapter implements TenureProvider {
           (:cuttingPermitId IS NULL AND TRIM(cb.CUTTING_PERMIT_ID) IS NULL)
           OR TRIM(cb.CUTTING_PERMIT_ID) = :cuttingPermitId
         )
+      """;
+
+  private static final String SQL_GET_AUTHORIZED_CLIENT_NUMBERS =
+      """
+      WITH target_block AS (
+        SELECT cb.CB_SKEY, cb.FOREST_FILE_ID
+        FROM THE.CUT_BLOCK cb
+        WHERE cb.FOREST_FILE_ID = :forestFileId
+          AND cb.CUT_BLOCK_ID = :cutBlockId
+          AND (
+            (:cuttingPermitId IS NULL AND TRIM(cb.CUTTING_PERMIT_ID) IS NULL)
+            OR TRIM(cb.CUTTING_PERMIT_ID) = :cuttingPermitId
+          )
+      )
+      SELECT cbc.CLIENT_NUMBER, 1 AS PRIORITY
+      FROM target_block tb
+      JOIN THE.CUT_BLOCK_CLIENT cbc ON cbc.CB_SKEY = tb.CB_SKEY
+      WHERE cbc.CUT_BLOCK_CLIENT_TYPE_CODE = 'R'
+      UNION ALL
+      SELECT cbc.CLIENT_NUMBER, 2 AS PRIORITY
+      FROM target_block tb
+      JOIN THE.CUT_BLOCK_CLIENT cbc ON cbc.CB_SKEY = tb.CB_SKEY
+      WHERE cbc.CUT_BLOCK_CLIENT_TYPE_CODE = 'O'
+      UNION ALL
+      SELECT ffc.CLIENT_NUMBER, 3 AS PRIORITY
+      FROM target_block tb
+      JOIN THE.FOREST_FILE_CLIENT ffc ON ffc.FOREST_FILE_ID = tb.FOREST_FILE_ID
+      WHERE ffc.FOREST_FILE_CLIENT_TYPE_CODE = 'A'
+      UNION ALL
+      SELECT NULL AS CLIENT_NUMBER, 99 AS PRIORITY
+      FROM target_block
       """;
 
   private static final String SQL_GET_TENURE_SUMMARY =
@@ -188,6 +251,65 @@ public class OracleTenureJdbcAdapter implements TenureProvider {
         Optional.empty(),
         "fetching tenure summary");
   }
+
+  /**
+   * {@inheritDoc}
+   *
+   * <p>Queries {@code THE.CUT_BLOCK_CLIENT} ({@code R}, {@code O}) and {@code
+   * THE.FOREST_FILE_CLIENT} ({@code A}) in one round-trip and keeps only the client numbers from
+   * the highest-priority tier present ({@code R > O > A}).
+   */
+  @Override
+  public Optional<Set<String>> findAuthorizedClientNumbers(
+      String forestFileId, String cuttingPermitId, String cutBlockId) {
+    String normalizedFileId = StringUtils.trimToNull(forestFileId);
+    String normalizedCutBlockId = StringUtils.trimToNull(cutBlockId);
+    if (normalizedFileId == null || normalizedCutBlockId == null) {
+      return Optional.empty();
+    }
+
+    String normalizedPermitId = StringUtils.trimToNull(cuttingPermitId);
+    MapSqlParameterSource params =
+        buildTenureParams(normalizedFileId, normalizedPermitId, normalizedCutBlockId);
+
+    return executeQuery(
+        () -> {
+          List<PrioritizedClient> rows =
+              externalOracleJdbcTemplate.query(
+                  SQL_GET_AUTHORIZED_CLIENT_NUMBERS,
+                  params,
+                  (rs, rowNum) ->
+                      new PrioritizedClient(
+                          StringUtils.trimToNull(rs.getString(COL_CLIENT_NUMBER)),
+                          rs.getInt(COL_PRIORITY)));
+          if (rows.isEmpty()) {
+            return Optional.empty();
+          }
+          return Optional.of(selectWinningClients(rows));
+        },
+        Optional.empty(),
+        "fetching authorized client numbers");
+  }
+
+  private static Set<String> selectWinningClients(List<PrioritizedClient> rows) {
+    int bestPriority = Integer.MAX_VALUE;
+    Set<String> clients = new TreeSet<>();
+    for (PrioritizedClient row : rows) {
+      if (row.clientNumber() == null) {
+        continue;
+      }
+      if (row.priority() < bestPriority) {
+        bestPriority = row.priority();
+        clients.clear();
+      }
+      if (row.priority() == bestPriority) {
+        clients.add(row.clientNumber());
+      }
+    }
+    return clients;
+  }
+
+  private record PrioritizedClient(String clientNumber, int priority) {}
 
   private <T> T executeQuery(Supplier<T> queryAction, T notFoundValue, String operation) {
     try {

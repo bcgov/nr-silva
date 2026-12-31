@@ -204,7 +204,11 @@ public class CreateActivityService {
     ProcessedGeometry geometry = null;
     if (activityUpload != null) {
       geometry =
-          geometryService.process(openingId, activityUpload.fileName(), activityUpload.bytes());
+          geometryService.process(
+              openingId,
+              activityUpload.fileName(),
+              activityUpload.bytes(),
+              ActivityGeometryService.ACTIVITY_SUBJECT);
     } else if (!unitGeometries.isEmpty()) {
       geometry = geometryService.combinePlantingUnits(unitGeometries);
     }
@@ -252,7 +256,11 @@ public class CreateActivityService {
   // The file errors of a unit are reported against the unit
   private ProcessedGeometry processUnitFile(Long openingId, int unitIndex, UploadedFile upload) {
     try {
-      return geometryService.process(openingId, upload.fileName(), upload.bytes());
+      return geometryService.process(
+          openingId,
+          upload.fileName(),
+          upload.bytes(),
+          ActivityGeometryService.PLANTING_UNIT_SUBJECT);
     } catch (ResponseStatusException e) {
       if (e.getStatusCode().value() != HttpStatus.BAD_REQUEST.value()) {
         throw e;

@@ -42,6 +42,7 @@ import org.springframework.web.server.ResponseStatusException;
 class ActivityGeometryServiceProcessTest {
 
   private static final Long OPENING_ID = 1001L;
+  private static final String ACTIVITY = ActivityGeometryService.ACTIVITY_SUBJECT;
   private static final ObjectMapper MAPPER = new ObjectMapper();
   // ~1 km x 1 km square near Victoria, BC, in EPSG:4326
   private static final String GEOJSON_FEATURES =
@@ -73,7 +74,7 @@ class ActivityGeometryServiceProcessTest {
   void process_returnsGeometryInAlbers() throws Exception {
     givenProcessedFile(GEOJSON_FEATURES);
 
-    ProcessedGeometry result = service.process(OPENING_ID, "a.geojson", new byte[] {1});
+    ProcessedGeometry result = service.process(OPENING_ID, "a.geojson", new byte[] {1}, ACTIVITY);
 
     assertThat(result.geometry().getSRID()).isIn(0, 3005);
     assertThat(result.area()).isPositive().hasScaleOf(4);
@@ -86,7 +87,7 @@ class ActivityGeometryServiceProcessTest {
     givenProcessedFile(GEOJSON_FEATURES);
     when(openingGeometryRepository.findById(OPENING_ID)).thenReturn(Optional.empty());
 
-    service.process(OPENING_ID, "a.geojson", new byte[] {1});
+    service.process(OPENING_ID, "a.geojson", new byte[] {1}, ACTIVITY);
 
     @SuppressWarnings("unchecked")
     ArgumentCaptor<java.util.function.Consumer<Geometry>> check =
@@ -101,7 +102,7 @@ class ActivityGeometryServiceProcessTest {
   @DisplayName("Rejects a file without GeoJSON or features")
   void process_noFeatures_badRequest() throws Exception {
     givenProcessedFile("{\"type\":\"FeatureCollection\",\"features\":[]}");
-    assertThatThrownBy(() -> service.process(OPENING_ID, "a.geojson", new byte[] {1}))
+    assertThatThrownBy(() -> service.process(OPENING_ID, "a.geojson", new byte[] {1}, ACTIVITY))
         .isInstanceOfSatisfying(
             ResponseStatusException.class,
             e -> {
@@ -114,7 +115,7 @@ class ActivityGeometryServiceProcessTest {
   @DisplayName("Rejects a missing GeoJSON")
   void process_nullGeoJson_badRequest() throws Exception {
     givenProcessedFile(null);
-    assertThatThrownBy(() -> service.process(OPENING_ID, "a.geojson", new byte[] {1}))
+    assertThatThrownBy(() -> service.process(OPENING_ID, "a.geojson", new byte[] {1}, ACTIVITY))
         .isInstanceOfSatisfying(
             ResponseStatusException.class,
             e -> assertThat(e.getReason()).isEqualTo("Spatial file contains no features"));
@@ -126,7 +127,7 @@ class ActivityGeometryServiceProcessTest {
     givenProcessedFile(
         "{\"features\":[{\"type\":\"Feature\",\"geometry\":{\"type\":\"Nope\","
             + "\"coordinates\":[]}}]}");
-    assertThatThrownBy(() -> service.process(OPENING_ID, "a.geojson", new byte[] {1}))
+    assertThatThrownBy(() -> service.process(OPENING_ID, "a.geojson", new byte[] {1}, ACTIVITY))
         .isInstanceOfSatisfying(
             ResponseStatusException.class,
             e -> {

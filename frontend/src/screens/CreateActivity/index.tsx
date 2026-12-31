@@ -6,7 +6,7 @@ import PageTitle from "@/components/PageTitle";
 import AddActivityForm, { ActivityDefinitionCard } from "@/components/AddActivityForm";
 import AddActivityModal from "@/components/Modals/AddActivityModal";
 import LeavePageModal from "@/components/Modals/LeavePageModal";
-import { useActivityOptions, useBasicSilvBaseCodes } from "@/hooks/useActivityCodes";
+import { useActivityOptions, useActivitySilvBaseCodes } from "@/hooks/useActivityCodes";
 import API from "@/services/API";
 import { ApiError } from "@/services/OpenApi";
 import { PLACE_HOLDER } from "@/constants";
@@ -20,13 +20,18 @@ import {
   ACTIVITY_SPECIFICATIONS_FIELDS,
   buildActivityDefinitionParams,
   buildCreateActivityPayload,
+  buildPlantingPayload,
   GENERAL_INFORMATION_FIELDS,
   getApiErrorMessage,
   hasActivityFormData,
+  isPlantingBusy,
+  isPlantingDefinition,
   parseActivityDefinitionParams,
+  plantsTrees,
   REVIEW_FIELDS,
   validateActivityDefinition,
   validateActivityFields,
+  validatePlantingUnits,
 } from "./utils";
 
 import "./styles.scss";
@@ -50,7 +55,7 @@ const CreateActivity = () => {
   const bypassBlockerRef = useRef(false);
 
   const parsedDefinition = useMemo(() => parseActivityDefinitionParams(searchParams), [searchParams]);
-  const baseCodesQuery = useBasicSilvBaseCodes();
+  const baseCodesQuery = useActivitySilvBaseCodes();
   const optionsQuery = useActivityOptions(parsedDefinition.baseCode);
 
   const isDefinitionLoading = baseCodesQuery.isLoading || (!!parsedDefinition.baseCode && optionsQuery.isLoading);
@@ -123,6 +128,7 @@ const CreateActivity = () => {
       API.ActivityEndpointService.createActivity(Number(openingId), {
         data: buildCreateActivityPayload(activityDefinition, form),
         file: form.file?.value,
+        unitFiles: buildPlantingPayload(activityDefinition, form.plantingUnits).unitFiles,
       }),
     onSuccess: async (res) => {
       bypassBlockerRef.current = true;
@@ -194,6 +200,25 @@ const CreateActivity = () => {
       resetAndApplyDefinition(next);
       return;
     }
+    if (
+      definition
+      && isPlantingDefinition(next)
+      && !plantsTrees(definition)
+      && plantsTrees(next)
+      && currentStep > ACTIVITY_STEPS.activitySpecifications
+    ) {
+      const planting = validatePlantingUnits(
+        next,
+        form.plantingUnits ?? [],
+        openingDetailsTombstoneQuery.data?.tombstone?.openingGrossArea,
+      );
+      if (planting.firstInvalidId) {
+        setForm((prev) => ({ ...prev, plantingUnits: planting.units }));
+        setCurrentStep(ACTIVITY_STEPS.activitySpecifications);
+        setShowRequiredError(true);
+        scrollToSection(planting.firstInvalidId);
+      }
+    }
     applyDefinition(next);
   };
 
@@ -211,7 +236,7 @@ const CreateActivity = () => {
   const validateCurrentStep = () => {
     if (!definition) return false;
     const { isValid, form: validated, firstInvalidId } = validateActivityFields(
-      definition.status,
+      definition,
       form,
       STEP_FIELDS[currentStep] ?? [],
       openingDetailsTombstoneQuery.data?.tombstone?.openingGrossArea,
@@ -249,7 +274,7 @@ const CreateActivity = () => {
 
   // A 401 settles the mutation before the token refresh retries it, so an unresolved file still counts as uploading.
   const isAwaitingFileResult = !!form.file?.value && !form.file.validatedObj && !form.file.isInvalid && !uploadError;
-  const isUploading = fileMutation.isPending || isAwaitingFileResult;
+  const isUploading = fileMutation.isPending || isAwaitingFileResult || isPlantingBusy(form);
   const isLastStep = currentStep === ACTIVITY_STEPS.review;
 
   const handleNext = () => {
@@ -304,15 +329,17 @@ const CreateActivity = () => {
             <Column sm={4} md={8} lg={16}>
               <InlineNotification
                 lowContrast
-                kind="warning"
+                kind="error"
+                title="Creation failure"
                 subtitle={warnText}
                 onCloseButtonClick={() => setWarnText(undefined)}
               />
             </Column>
           ) : null}
 
-          <Column sm={4} md={8} lg={16} xlg={12} max={8}>
+          <Column sm={4} md={8} lg={16} max={10}>
             <AddActivityForm
+              openingId={Number(openingId)}
               step={currentStep}
               definition={definition}
               form={form}
@@ -408,6 +435,24 @@ const CreateActivity = () => {
           Switching activity status or base will clear all information entered in the steps.
           Are you sure you want to continue?
         </p>
+      </Modal>
+      <Modal
+        open={createMutation.isPending}
+        passiveModal
+        preventCloseOnClickOutside
+        size="xs"
+        modalHeading="Adding activity"
+        aria-label="Adding activity"
+        className="add-activity-loading-modal"
+        onRequestClose={() => undefined}
+      >
+        <div className="add-activity-loading-content">
+          <Loading withOverlay={false} />
+          <h3 className="default-heading-20px">Adding activity</h3>
+          <p className="add-activity-loading-subtitle">
+            This can take a few seconds. Please don&apos;t close or refresh this page.
+          </p>
+        </div>
       </Modal>
     </Grid>
   );

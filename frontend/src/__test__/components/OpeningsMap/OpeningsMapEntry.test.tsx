@@ -14,6 +14,8 @@ const mockGetBounds = vi.fn(() => ({
 
 let capturedMapEvents: Record<string, () => void> = {};
 
+let mockLastBoundTooltips: Array<{ label: string; options: any }> = [];
+
 vi.mock("react-leaflet", () => ({
   useMapEvents: vi.fn((handlers: any) => {
     capturedMapEvents = handlers;
@@ -31,6 +33,9 @@ vi.mock("react-leaflet", () => ({
     const renderedData = initialDataRef.current;
     const layer = {
       bringToFront: vi.fn(),
+      bindTooltip: vi.fn((label: string, options: any) => {
+        mockLastBoundTooltips.push({ label, options });
+      }),
       on: vi.fn((events: any) => {
         (layer as any)._events = events;
       }),
@@ -136,6 +141,7 @@ describe("OpeningsMapEntry", () => {
     mockGetZoom.mockReturnValue(13);
     mockContains.mockReturnValue(true);
     capturedMapEvents = {};
+    mockLastBoundTooltips = [];
   });
 
   afterEach(() => {
@@ -568,5 +574,52 @@ describe("OpeningsMapEntry", () => {
       capturedMapEvents.zoomend?.();
     });
     expect(screen.getAllByTestId("marker")).toHaveLength(2);
+  });
+
+  it("binds permanent unit labels to planting unit polygons", () => {
+    const plantingUnits: FeatureCollection = {
+      type: "FeatureCollection",
+      features: [
+        {
+          type: "Feature",
+          id: "4187963-PU-1",
+          geometry: {
+            type: "Polygon",
+            coordinates: [[[-123.35, 48.43], [-123.36, 48.44], [-123.35, 48.44], [-123.35, 48.43]]],
+          },
+          properties: { OPENING_ID: 2, ACTIVITY_TREATMENT_UNIT_ID: 4187963, SILV_BASE_CODE: "PL", UNIT_SEQ_NO: 1 },
+        },
+        {
+          type: "Feature",
+          id: "4187963-PU-2",
+          geometry: {
+            type: "Polygon",
+            coordinates: [[[-123.45, 48.53], [-123.46, 48.54], [-123.45, 48.54], [-123.45, 48.53]]],
+          },
+          properties: { OPENING_ID: 2, ACTIVITY_TREATMENT_UNIT_ID: 4187963, SILV_BASE_CODE: "PL", UNIT_SEQ_NO: 2 },
+        },
+      ],
+    };
+
+    render(
+      <OpeningsMapEntry
+        polygons={[plantingUnits]}
+        hoveredFeature={null}
+        setHoveredFeature={setHoveredFeature}
+        selectedFeature={null}
+        setSelectedFeature={setSelectedFeature}
+      />
+    );
+
+    expect(mockLastBoundTooltips).toEqual([
+      {
+        label: "1",
+        options: { permanent: true, direction: "center", className: "planting-unit-map-label" },
+      },
+      {
+        label: "2",
+        options: { permanent: true, direction: "center", className: "planting-unit-map-label" },
+      },
+    ]);
   });
 });
