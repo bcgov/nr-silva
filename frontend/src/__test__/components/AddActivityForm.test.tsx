@@ -429,6 +429,50 @@ describe('AddActivityForm', () => {
       expect(await screen.findByDisplayValue('4.2')).toBeInTheDocument();
       expect(screen.getByRole('textbox', { name: /Planted area/ })).toHaveValue('9.5');
     });
+
+    it('reopens a collapsed invalid unit when validation produces an updated unit object', async () => {
+      const initialForm = plantingForm([], { isInvalid: true });
+      const { rerender } = render(
+        <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+          <AddActivityForm
+            openingId={123}
+            step={ACTIVITY_STEPS.activitySpecifications}
+            definition={{ status: 'PLANNED', baseCode: 'PL', objectiveCodes: ['O1'] }}
+            form={initialForm}
+            setForm={vi.fn()}
+            onFileAdded={vi.fn()}
+            isUploading={false}
+            onEditDefinition={vi.fn()}
+            onEditStep={vi.fn()}
+          />
+        </QueryClientProvider>,
+      );
+
+      await userEvent.click(screen.getByRole('button', { name: 'Collapse planting unit 1' }));
+      expect(screen.queryByRole('textbox', { name: /Planted area/ })).not.toBeInTheDocument();
+
+      const revalidatedForm = {
+        ...initialForm,
+        plantingUnits: [{ ...initialForm.plantingUnits![0]!, plantedArea: { isInvalid: true } }],
+      };
+      rerender(
+        <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+          <AddActivityForm
+            openingId={123}
+            step={ACTIVITY_STEPS.activitySpecifications}
+            definition={{ status: 'PLANNED', baseCode: 'PL', objectiveCodes: ['O1'] }}
+            form={revalidatedForm}
+            setForm={vi.fn()}
+            onFileAdded={vi.fn()}
+            isUploading={false}
+            onEditDefinition={vi.fn()}
+            onEditStep={vi.fn()}
+          />
+        </QueryClientProvider>,
+      );
+
+      expect(await screen.findByRole('textbox', { name: /Planted area/ })).toBeInTheDocument();
+    });
   });
 
   describe('Review step', () => {

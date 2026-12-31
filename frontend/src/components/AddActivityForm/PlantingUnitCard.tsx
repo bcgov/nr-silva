@@ -58,9 +58,10 @@ const PlantingUnitCard = ({
   const isUploading = !!unit.file.value && !validated && !unit.file.isInvalid && !unit.uploadError;
 
   // Errors are reported on the unit card, so a collapsed unit opens to show them.
+  // Include `unit` so repeated validation failures (which produce a new unit object) reopen it too.
   useEffect(() => {
     if (hasError) setIsExpanded(true);
-  }, [hasError]);
+  }, [hasError, unit]);
 
   const setFile = (value: File | undefined, isInvalid: boolean) => onChange((prev) => ({
     ...prev,
