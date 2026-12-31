@@ -392,6 +392,23 @@ describe('AddActivityForm', () => {
       expect(secondSeedlot).toHaveAttribute('data-invalid', 'true');
       expect(screen.getAllByLabelText('Valid')).toHaveLength(1);
     });
+
+    it('sends only one SPAR request when clicking search right after typing in the lot input', async () => {
+      let resolveLot!: (value: SparLotDto) => void;
+      vi.mocked(API.SparEndpointService.getLot).mockImplementation(
+        () => new Promise((resolve) => { resolveLot = resolve; }),
+      );
+      renderPlanting();
+
+      await userEvent.click(await screen.findByText('Seedlot'));
+      const seedlot = screen.getByRole('textbox', { name: /Seedlot/ });
+      await userEvent.type(seedlot, '63155');
+      await userEvent.click(screen.getByRole('button', { name: 'Search seedlot' }));
+
+      expect(API.SparEndpointService.getLot).toHaveBeenCalledTimes(1);
+      resolveLot(lot('63155'));
+      expect(await screen.findByDisplayValue('AC - Poplar')).toBeInTheDocument();
+    });
   });
 
   describe('Review step', () => {

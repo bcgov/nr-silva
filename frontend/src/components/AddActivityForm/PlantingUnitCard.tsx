@@ -181,6 +181,13 @@ const PlantingUnitCard = ({
                 invalidText={plantedAreaInvalidText()}
                 onKeyDown={(e) => enforceDecimalInputOnKeyDown(e, AREA_MAX_INTEGER_DIGITS, AREA_MAX_DECIMALS)}
                 onPaste={(e) => enforceDecimalInputOnPaste(e.currentTarget, e, AREA_MAX_INTEGER_DIGITS, AREA_MAX_DECIMALS)}
+                onChange={(e) => {
+                  const value = e.target.value || undefined;
+                  onChange((prev) => ({
+                    ...prev,
+                    plantedArea: { ...prev.plantedArea, value, isInvalid: false },
+                  }));
+                }}
                 onBlur={(e) => {
                   const value = e.target.value || undefined;
                   onChange((prev) => ({

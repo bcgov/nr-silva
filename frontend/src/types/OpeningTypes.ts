@@ -27,7 +27,7 @@ export type OpeningActivitySpeciesDetailsDto = {
   numberBeyondTransferLimit: number | null,
   cbst: boolean | null,
   requestId: string | null,
-  lot: number | null,
+  lot: string | null,
   bidPricePerTree: number | null,
 };
 

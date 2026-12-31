@@ -56,7 +56,7 @@ class OpeningDetailsActivitiesPostgresServiceTest {
   }
 
   private PlantingUnitStockProjection stock(
-      Long unitId, String code, String name, Long planted, Long beyond, String reqId, Long lot) {
+      Long unitId, String code, String name, Long planted, Long beyond, String reqId, String lot) {
     PlantingUnitStockProjection proj = mock(PlantingUnitStockProjection.class);
     when(proj.getPlantingUnitId()).thenReturn(unitId);
     when(proj.getSpeciesCode()).thenReturn(code);
@@ -94,9 +94,9 @@ class OpeningDetailsActivitiesPostgresServiceTest {
         .thenReturn(List.of(unit1, unit2));
     List<PlantingUnitStockProjection> stocks =
         List.of(
-            stock(101L, "PLI", "lodgepole pine", 100L, 10L, null, 63155L),
-            stock(101L, "CW", "western redcedar", 50L, 0L, "2024DCR0001", 63156L),
-            stock(102L, "PLI", "lodgepole pine", 200L, 5L, null, 63155L));
+            stock(101L, "PLI", "lodgepole pine", 100L, 10L, null, "00123"),
+            stock(101L, "CW", "western redcedar", 50L, 0L, "2024DCR0001", "V1200"),
+            stock(102L, "PLI", "lodgepole pine", 200L, 5L, null, "63155"));
     when(plantingRsltRepository.findPlantingUnitStocks(4187963L, "N")).thenReturn(stocks);
 
     OpeningActivitySpeciesDto result =
@@ -108,6 +108,8 @@ class OpeningDetailsActivitiesPostgresServiceTest {
     assertThat(result.getPlantingUnits().get(0).getPlantedArea())
         .isEqualByComparingTo("3.5");
     assertThat(result.getPlantingUnits().get(0).getStocks()).hasSize(2);
+    assertThat(result.getPlantingUnits().get(0).getStocks().get(0).lot()).isEqualTo("00123");
+    assertThat(result.getPlantingUnits().get(0).getStocks().get(1).lot()).isEqualTo("V1200");
     assertThat(result.getPlantingUnits().get(1).getUnitSeqNo()).isEqualTo(2);
     assertThat(result.getPlantingUnits().get(1).getTotalPlanting()).isEqualTo(200L);
     assertThat(result.getPlantingUnits().get(1).getStocks()).hasSize(1);
@@ -146,13 +148,13 @@ class OpeningDetailsActivitiesPostgresServiceTest {
     dto.setSpecies(
         List.of(
             new OpeningActivitySpeciesDetailsDto(
-                new CodeDescriptionDto("PLI", "lodgepole pine"), 100L, 0L, false, null, 63155L,
+                new CodeDescriptionDto("PLI", "lodgepole pine"), 100L, 0L, false, null, "63155",
                 null),
             new OpeningActivitySpeciesDetailsDto(
-                new CodeDescriptionDto("PLI", "lodgepole pine"), 200L, 0L, false, null, 63155L,
+                new CodeDescriptionDto("PLI", "lodgepole pine"), 200L, 0L, false, null, "63155",
                 null),
             new OpeningActivitySpeciesDetailsDto(
-                new CodeDescriptionDto("CW", "western redcedar"), 50L, 0L, false, null, 63156L,
+                new CodeDescriptionDto("CW", "western redcedar"), 50L, 0L, false, null, "63156",
                 null),
             new OpeningActivitySpeciesDetailsDto(null, 10L, 0L, false, null, null, null)));
 

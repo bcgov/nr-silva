@@ -129,15 +129,21 @@ class OracleTenureJdbcAdapterIntegrationTest extends AbstractTestContainerIntegr
 
   @Test
   @DisplayName(
-      "Multiple CUT_BLOCK_CLIENT rows do not duplicate results and summary prioritizes R > O > A")
+      "Multiple CUT_BLOCK_CLIENT rows do not duplicate results and enforce R > O > A priority")
   void multipleClients_doNotDuplicateRowsAndSummaryPrioritizesResponsibleClient() {
     insertSyntheticClient(9990001L, TEST_CB_SKEY_NO_CLIENTS, "L", "00010008", "00");
 
-    ExternalCutBlockDetails authorized =
-        adapter.verifyCutBlock("TFL47", "12K", "12-11", "00010008");
-    assertThat(authorized.exists()).isTrue();
-    assertThat(authorized.cbSkey()).isEqualTo(TEST_CB_SKEY_NO_CLIENTS);
-    assertThat(authorized.clientIsLicensee()).isTrue();
+    // Type 'L' is ignored under R > O > A, so verifyCutBlock falls back to FOREST_FILE_CLIENT 'A'.
+    ExternalCutBlockDetails typeL = adapter.verifyCutBlock("TFL47", "12K", "12-11", "00010008");
+    assertThat(typeL.exists()).isTrue();
+    assertThat(typeL.cbSkey()).isEqualTo(TEST_CB_SKEY_NO_CLIENTS);
+    assertThat(typeL.clientIsLicensee()).isFalse();
+
+    ExternalCutBlockDetails fallbackAuthorized =
+        adapter.verifyCutBlock("TFL47", "12K", "12-11", "00010003");
+    assertThat(fallbackAuthorized.exists()).isTrue();
+    assertThat(fallbackAuthorized.cbSkey()).isEqualTo(TEST_CB_SKEY_NO_CLIENTS);
+    assertThat(fallbackAuthorized.clientIsLicensee()).isTrue();
 
     ExternalCutBlockDetails unauthorized =
         adapter.verifyCutBlock("TFL47", "12K", "12-11", "99999999");
@@ -153,6 +159,10 @@ class OracleTenureJdbcAdapterIntegrationTest extends AbstractTestContainerIntegr
         .satisfies(item -> assertThat(item.licenseeClientNumber()).isEqualTo("00010003"));
 
     insertSyntheticClient(9990002L, TEST_CB_SKEY_NO_CLIENTS, "O", "00010002", "03");
+    assertThat(adapter.verifyCutBlock("TFL47", "12K", "12-11", "00010002").clientIsLicensee())
+        .isTrue();
+    assertThat(adapter.verifyCutBlock("TFL47", "12K", "12-11", "00010003").clientIsLicensee())
+        .isFalse();
     Optional<ExternalTenureSummary> obligationSummary =
         adapter.getTenureSummary("TFL47", "12K", "12-11");
     assertThat(obligationSummary)
@@ -161,6 +171,10 @@ class OracleTenureJdbcAdapterIntegrationTest extends AbstractTestContainerIntegr
         .satisfies(item -> assertThat(item.licenseeClientNumber()).isEqualTo("00010002"));
 
     insertSyntheticClient(9990003L, TEST_CB_SKEY_NO_CLIENTS, "R", "00010004", "00");
+    assertThat(adapter.verifyCutBlock("TFL47", "12K", "12-11", "00010004").clientIsLicensee())
+        .isTrue();
+    assertThat(adapter.verifyCutBlock("TFL47", "12K", "12-11", "00010002").clientIsLicensee())
+        .isFalse();
     Optional<ExternalTenureSummary> responsibleSummary =
         adapter.getTenureSummary("TFL47", "12K", "12-11");
     assertThat(responsibleSummary)

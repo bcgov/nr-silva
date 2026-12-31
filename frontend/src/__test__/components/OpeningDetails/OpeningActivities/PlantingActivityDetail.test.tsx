@@ -34,7 +34,7 @@ describe('PlantingActivityDetail', () => {
               numberBeyondTransferLimit: 0,
               cbst: false,
               requestId: null,
-              lot: 63155,
+              lot: '00123',
               bidPricePerTree: null,
             },
           ],
@@ -52,7 +52,7 @@ describe('PlantingActivityDetail', () => {
               numberBeyondTransferLimit: 10,
               cbst: false,
               requestId: '2024DCR0001',
-              lot: 63155,
+              lot: 'V1200',
               bidPricePerTree: null,
             },
           ],
@@ -80,7 +80,9 @@ describe('PlantingActivityDetail', () => {
     ]);
     expect(within(unit1Table).getByText('PLI - lodgepole pine')).toBeInTheDocument();
     expect(within(unit1Table).getByText('0')).toBeInTheDocument();
-    expect(within(unit1Table).getByText('63155')).toBeInTheDocument();
+    expect(within(unit1Table).getByText('00123')).toBeInTheDocument();
+    const unit2Table = screen.getByRole('table', { name: 'Planting unit 2 species table' });
+    expect(within(unit2Table).getByText('V1200')).toBeInTheDocument();
   });
 
   it('shows empty state inside a planting unit with no stocks', () => {
@@ -114,7 +116,7 @@ describe('PlantingActivityDetail', () => {
           numberBeyondTransferLimit: 0,
           cbst: false,
           requestId: null,
-          lot: 63155,
+          lot: '63155',
           bidPricePerTree: null,
         },
         {
@@ -123,7 +125,7 @@ describe('PlantingActivityDetail', () => {
           numberBeyondTransferLimit: 5,
           cbst: true,
           requestId: null,
-          lot: 63155,
+          lot: '63155',
           bidPricePerTree: 0.5,
         },
         {
@@ -132,7 +134,7 @@ describe('PlantingActivityDetail', () => {
           numberBeyondTransferLimit: 0,
           cbst: false,
           requestId: '2024DCR0001',
-          lot: 63156,
+          lot: '63156',
           bidPricePerTree: null,
         },
       ],

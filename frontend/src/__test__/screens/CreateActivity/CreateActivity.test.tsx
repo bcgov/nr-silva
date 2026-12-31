@@ -128,6 +128,7 @@ vi.mock('../../../components/Modals/AddActivityModal', () => ({
     <div data-testid={`modal-${submitText}`}>
       <button onClick={() => onSubmit({ status: 'PLANNED', baseCode: 'SU', objectiveCodes: [] })}>{`${submitText}-SU`}</button>
       <button onClick={() => onSubmit({ status: 'PLANNED', baseCode: 'SP', objectiveCodes: [] })}>{`${submitText}-SP`}</button>
+      <button onClick={() => onSubmit({ status: 'PLANNED', baseCode: 'PL', objectiveCodes: [] })}>{`${submitText}-PL`}</button>
       <button onClick={onClose}>close-modal</button>
     </div>
   ) : null),
@@ -277,5 +278,27 @@ describe('CreateActivity', () => {
     rejectCreate(new ApiError({} as never, { status: 500, statusText: 'Server Error', url: '/api', body: {} } as never, 'Server Error'));
     expect(await screen.findByText('Creation failure')).toBeInTheDocument();
     expect(screen.getByText('Server error. Please try again or contact support.')).toBeInTheDocument();
+  });
+
+  it('returns to activity specifications when switching from non-planting to tree-planting on review with empty units', async () => {
+    vi.mocked(API.ActivityEndpointService.getActivityOptions).mockResolvedValue({
+      techniqueMethods: [
+        { technique: { code: 'CG', description: 'Cone gathering' }, method: null },
+        { technique: null, method: null },
+      ],
+      objectives: [],
+      fundingSources: [{ code: 'VG', description: 'Vote general' }],
+    });
+    renderScreen('?status=PLANNED&base=PL&technique=CG');
+    await userEvent.click(await screen.findByText('fill-valid'));
+    await userEvent.click(screen.getByRole('button', { name: 'Next' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Next' }));
+    expect(screen.getByTestId('step')).toHaveTextContent('2');
+
+    await userEvent.click(screen.getByText('edit-definition'));
+    await userEvent.click(screen.getByText('Update activity-PL'));
+
+    expect(await screen.findByTestId('step')).toHaveTextContent('1');
+    expect(screen.getByTestId('required-error')).toHaveTextContent('true');
   });
 });

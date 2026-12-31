@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useRef, useState } from "react";
 import { Button, Column, Grid, Modal, Stack } from "@carbon/react";
 import { Add } from "@carbon/icons-react";
 import { useMutation } from "@tanstack/react-query";
@@ -64,6 +64,11 @@ const PlantingSpecifications = ({
   const units = form.plantingUnits ?? [];
   const plants = plantsTrees(definition);
   const [pendingRemoval, setPendingRemoval] = useState<PendingRemoval>();
+  // Tracks synchronous in-flight lookups so blur+click or Enter+blur cannot send two SPAR calls for the same input.
+  const inFlightLookupsRef = useRef(new Map<string, string>());
+
+  const lookupSlotKey = (unitKey: string, stockKey: string) => `${unitKey}:${stockKey}`;
+  const lookupRequestKey = (method: PlantingStockMethod, input: string) => `${method}:${input}`;
 
   const updateUnit = (unitKey: string, update: (unit: PlantingUnitFormType) => PlantingUnitFormType) =>
     setForm((prev) => updatePlantingUnit(prev, unitKey, update));
@@ -72,7 +77,15 @@ const PlantingSpecifications = ({
     unitKey: string,
     stockKey: string,
     update: (stock: PlantingStockFormType) => PlantingStockFormType,
-  ) => setForm((prev) => updatePlantingStock(prev, unitKey, stockKey, update));
+  ) => {
+    setForm((prev) => updatePlantingStock(prev, unitKey, stockKey, (stock) => {
+      const next = update(stock);
+      if (next.lookup === undefined) {
+        inFlightLookupsRef.current.delete(lookupSlotKey(unitKey, stockKey));
+      }
+      return next;
+    }));
+  };
 
   // Results are ignored for maps that were removed or replaced, and for units that no longer exist.
   const uploadMutation = useMutation({
@@ -130,12 +143,22 @@ const PlantingSpecifications = ({
           : stock
       ));
     },
+    onSettled: (_data, _error, variables) => {
+      const slot = lookupSlotKey(variables.unitKey, variables.stockKey);
+      if (inFlightLookupsRef.current.get(slot) === lookupRequestKey(variables.method, variables.input)) {
+        inFlightLookupsRef.current.delete(slot);
+      }
+    },
   });
 
   const handleLookUp = (unitKey: string, stock: PlantingStockFormType) => {
     const input = getLotInput(stock);
     const method = stock.method.value;
     if (!method || !input || (stock.lookup?.input === input && stock.lookup.status !== 'error')) return;
+    const slot = lookupSlotKey(unitKey, stock.key);
+    const requestKey = lookupRequestKey(method, input);
+    if (inFlightLookupsRef.current.get(slot) === requestKey) return;
+    inFlightLookupsRef.current.set(slot, requestKey);
     updateStock(unitKey, stock.key, (prev) => ({ ...prev, lookup: { input, status: 'loading' } }));
     lookupMutation.mutate({ unitKey, stockKey: stock.key, method, input });
   };

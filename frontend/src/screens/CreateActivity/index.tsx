@@ -25,10 +25,13 @@ import {
   getApiErrorMessage,
   hasActivityFormData,
   isPlantingBusy,
+  isPlantingDefinition,
   parseActivityDefinitionParams,
+  plantsTrees,
   REVIEW_FIELDS,
   validateActivityDefinition,
   validateActivityFields,
+  validatePlantingUnits,
 } from "./utils";
 
 import "./styles.scss";
@@ -196,6 +199,25 @@ const CreateActivity = () => {
     if (isResetRequired) {
       resetAndApplyDefinition(next);
       return;
+    }
+    if (
+      definition
+      && isPlantingDefinition(next)
+      && !plantsTrees(definition)
+      && plantsTrees(next)
+      && currentStep > ACTIVITY_STEPS.activitySpecifications
+    ) {
+      const planting = validatePlantingUnits(
+        next,
+        form.plantingUnits ?? [],
+        openingDetailsTombstoneQuery.data?.tombstone?.openingGrossArea,
+      );
+      if (planting.firstInvalidId) {
+        setForm((prev) => ({ ...prev, plantingUnits: planting.units }));
+        setCurrentStep(ACTIVITY_STEPS.activitySpecifications);
+        setShowRequiredError(true);
+        scrollToSection(planting.firstInvalidId);
+      }
     }
     applyDefinition(next);
   };

@@ -13,7 +13,7 @@ public interface OpeningActivitySpeciesProjection {
 
   String getRequestId();
 
-  Long getLot();
+  String getLot();
 
   Float getBidPricePerTree();
 }
